@@ -227,7 +227,7 @@ def test_t28_tools_registered_via_stdio():
                 "abstract_check", "deadline_add", "deadline_list",
                 "arxiv_search", "zotero_local"}
     assert expected <= names, f"缺少：{expected - names}"
-    assert len(names) == 170
+    assert len(names) == 176
     assert json.loads(r1)["brief"]["corpus_size"] == 0
     assert json.loads(r2)["ok"] is True
     assert json.loads(r3)["rows"] == 3
@@ -398,7 +398,7 @@ def test_t34_tools_registered_via_stdio():
 
     names, r1, r2 = asyncio.run(_run())
     assert {"bm25_search", "citation_network", "research_gaps", "overlap_matrix"} <= names
-    assert len(names) == 170
+    assert len(names) == 176
     assert json.loads(r1)["hits"][0]["id"] == "a"
     assert json.loads(r2)["ok"] is True
 
@@ -509,3 +509,22 @@ def test_t38_core_kit2():
     assert to["n_sections"] >= 5
     ps = an.polish_suggest("It was observed that this is very good and works.")
     assert ps["n_suggestions"] >= 1
+
+
+def test_t41_core_kit(tmp_path, monkeypatch):
+    from sciforge.workbench import analysis as an
+    monkeypatch.setattr(an, '_notes_file', lambda: tmp_path / 'paper-notes.json')
+    pn = an.paper_notes('add', paper='arxiv-2401', note='关键引言')
+    assert pn['ok'] and pn['count'] == 1
+    assert an.paper_notes('list', paper='arxiv-2401')['notes']['arxiv-2401'][0]['text'] == '关键引言'
+    td = an.todo_from_text('需要补基线实验。下一步做消融。结论成立。')
+    assert td['count'] == 2 and td['todos'][0]['source_line'] == 1 and td['todos'][1]['source_line'] == 2
+    gq = an.gap_to_search(['缺少大规模实验验证'])
+    assert gq['queries'][0]['queries'][0].endswith('2024..2026')
+    dl = an.deadlines_from_text('NeurIPS 截稿 2027-05-20')
+    assert dl['deadlines'][0]['venue'] == 'NeurIPS'
+    em = an.experiment_matrix({'lr': 0.1}, {'layers': [4, 8]})
+    assert em['count'] == 2 and em['experiments'][1]['params']['layers'] == 8
+    assert an.experiment_matrix({}, {'x': list(range(300))})['ok'] is False
+    rs = an.review_score_summary([{'scores': {'novelty': 7}}, {'scores': {'novelty': 5}}])
+    assert rs['summary']['novelty']['mean'] == 6.0 and rs['consensus'] in ('分歧/中性', '一致偏正')

@@ -2714,6 +2714,99 @@ def polish_suggest(text: str) -> dict:
 
 
 @mcp.tool()
+def paper_notes(action: str = "list", paper: str = "", note: str = "") -> dict:
+    """阅读笔记（按论文键存储）：list/add/del。
+
+    Args:
+        action: list / add / del。
+        paper: 论文键（arXiv ID 或标题）。
+        note: 笔记内容（add 时必填）。
+
+    Returns:
+        dict：{ok, notes: {论文: [{text, at}]}}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.paper_notes(action, paper=paper, note=note)
+
+
+@mcp.tool()
+def todo_from_text(text: str) -> dict:
+    """从文本提取任务清单（TODO/待办/下一步/建议 行动项）。
+
+    Args:
+        text: 原文。
+
+    Returns:
+        dict：{ok, todos: [{index, task, source_line}]}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.todo_from_text(text)
+
+
+@mcp.tool()
+def gap_to_search(gaps: list) -> dict:
+    """缺口 → 检索查询生成（每缺口产 2 条检索式：英文+中文）。
+
+    Args:
+        gaps: 缺口列表（字符串或 {gap}）。
+
+    Returns:
+        dict：{ok, queries: [{gap, queries: [2 条]}]}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.gap_to_search(gaps)
+
+
+@mcp.tool()
+def deadlines_from_text(text: str) -> dict:
+    """从文本提取截稿日（YYYY-MM-DD + 上下文 venue 识别）。
+
+    Args:
+        text: 原文（CFP/邮件/日程）。
+
+    Returns:
+        dict：{ok, deadlines: [{deadline, venue}]}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.deadlines_from_text(text)
+
+
+@mcp.tool()
+def experiment_matrix(base: dict, grid: dict) -> dict:
+    """实验参数网格：base × grid 笛卡尔积 → 实验清单（≤200 组）。
+
+    Args:
+        base: 基础参数。
+        grid: {参数: [取值...]}。
+
+    Returns:
+        dict：{ok, count, experiments: [{params, label}]}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.experiment_matrix(base, grid)
+
+
+@mcp.tool()
+def review_score_summary(scores: list) -> dict:
+    """多审稿人评分汇总：各维度均值/区间/共识判定。
+
+    Args:
+        scores: [{scores: {维度: 分}}]。
+
+    Returns:
+        dict：{ok, summary: {维度: {mean, min, max}}, overall_mean, consensus}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.review_score_summary(scores)
+
+
+@mcp.tool()
 def research_templates() -> dict:
     """列出内置科研模板（综述/实证/方法/复现/开题/预注册），含章节骨架与引导消息。
 

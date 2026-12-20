@@ -131,6 +131,12 @@
 | 168 | `venue_stats` | 单 venue 概览。 | cards, venue | dict |
 | 169 | `topic_outline` | 主题→综述大纲骨架。 | topic, cards | dict |
 | 170 | `polish_suggest` | 改写建议清单。 | text | dict |
+| 171 | `paper_notes` | 阅读笔记（按论文存储 list/add/del）。 | action, paper, note | dict |
+| 172 | `todo_from_text` | 从文本提取任务清单。 | text | dict |
+| 173 | `gap_to_search` | 缺口→检索查询生成。 | gaps | dict |
+| 174 | `deadlines_from_text` | 文本提取截稿日。 | text | dict |
+| 175 | `experiment_matrix` | 实验参数网格（笛卡尔积）。 | base, grid | dict |
+| 176 | `review_score_summary` | 多审稿人评分汇总。 | scores | dict |
 | 149-158 | `author_profile`（作者全景）/`coauthor_graph`（合作者网络）/`title_suggest`（标题建议）/`bibtex_validate`/`doi_validate`/`url_check`（批量链接检查）/`word_freq_compare`（词汇分布差异）/`paragraph_flow`（段间衔接）/`limit_check`（期刊限制核对）/`author_contributions`（CRediT 骨架）。参数见各工具 docstring。 | — | dict |
 | 132 | `t_test` | Welch/配对 t 检验 + Cohen's d。 | a, b, paired | dict |
 | 133 | `disambiguate_authors` | 作者消歧分簇（姓名归一+年份跨度）。 | cards | dict |
