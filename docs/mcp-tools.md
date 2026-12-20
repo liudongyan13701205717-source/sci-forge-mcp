@@ -119,6 +119,7 @@
 | 131 | `overlap_matrix` | N 篇文本重合互查矩阵（≤12）。 | texts | dict |
 | 147 | `claims_extractor` | 可检验论断清单抽取。 | text | dict |
 | 148 | `conflict_check` | 利益冲突声明检查。 | text | dict |
+| 149-158 | `author_profile`（作者全景）/`coauthor_graph`（合作者网络）/`title_suggest`（标题建议）/`bibtex_validate`/`doi_validate`/`url_check`（批量链接检查）/`word_freq_compare`（词汇分布差异）/`paragraph_flow`（段间衔接）/`limit_check`（期刊限制核对）/`author_contributions`（CRediT 骨架）。参数见各工具 docstring。 | — | dict |
 | 132 | `t_test` | Welch/配对 t 检验 + Cohen's d。 | a, b, paired | dict |
 | 133 | `disambiguate_authors` | 作者消歧分簇（姓名归一+年份跨度）。 | cards | dict |
 | 134 | `trend_analysis` | 语料按年高频词 + 新兴/衰退词。 | cards, top_n | dict |
