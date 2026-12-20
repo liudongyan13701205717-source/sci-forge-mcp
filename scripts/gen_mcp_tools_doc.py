@@ -72,6 +72,8 @@ GROUPS = [
     ("统计分析", ("t_test", "disambiguate_authors", "trend_analysis", "review_draft",
                 "paper_pipeline")),
     ("审稿辅助", ("claims_extractor", "conflict_check")),
+    ("审稿深检", ("claims_validate", "abstract_structure_check", "keyword_consistency",
+                "reference_recency", "writing_progress", "citation_balance")),
     ("文献智能·深度", ("author_profile", "coauthor_graph", "title_suggest",
                     "bibtex_validate", "doi_validate", "url_check",
                     "word_freq_compare", "paragraph_flow", "limit_check",
@@ -82,6 +84,8 @@ GROUPS = [
                       "venue_stats", "topic_outline", "polish_suggest")),
     ("阅读与跟踪", ("paper_notes", "todo_from_text", "gap_to_search",
                   "deadlines_from_text", "experiment_matrix", "review_score_summary")),
+    ("审稿深检", ("claims_validate", "abstract_structure_check", "keyword_consistency",
+                "reference_recency", "writing_progress", "citation_balance")),
     ("写作质检", ("keyword_extract", "readability", "citation_density", "corpus_stats",
                 "pdf_sections")),
 ]

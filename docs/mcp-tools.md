@@ -137,6 +137,18 @@
 | 174 | `deadlines_from_text` | 文本提取截稿日。 | text | dict |
 | 175 | `experiment_matrix` | 实验参数网格（笛卡尔积）。 | base, grid | dict |
 | 176 | `review_score_summary` | 多审稿人评分汇总。 | scores | dict |
+| 177 | `claims_validate` | 论断 vs 证据比对（verified/partial/unverified）。 | claims, evidence_text | dict |
+| 178 | `abstract_structure_check` | 摘要四段结构检查。 | abstract | dict |
+| 179 | `keyword_consistency` | 关键词全文一致性。 | text, keywords | dict |
+| 180 | `reference_recency` | 参考文献时效性（近5年占比/超龄）。 | references_text, stale_years | dict |
+| 181 | `writing_progress` | 写作进度（章节字数 vs 计划）。 | outline, text | dict |
+| 182 | `citation_balance` | 引用平衡（过密/无引段落）。 | text | dict |
+| 177 | `claims_validate` | 论断 vs 证据比对。 | claims, evidence_text | dict |
+| 178 | `abstract_structure_check` | 摘要四段结构检查。 | abstract | dict |
+| 179 | `keyword_consistency` | 关键词全文一致性。 | text, keywords | dict |
+| 180 | `reference_recency` | 参考文献时效性。 | references_text, stale_years | dict |
+| 181 | `writing_progress` | 写作进度（章节字数 vs 计划）。 | outline, text | dict |
+| 182 | `citation_balance` | 引用平衡（过密/无引段落）。 | text | dict |
 | 149-158 | `author_profile`（作者全景）/`coauthor_graph`（合作者网络）/`title_suggest`（标题建议）/`bibtex_validate`/`doi_validate`/`url_check`（批量链接检查）/`word_freq_compare`（词汇分布差异）/`paragraph_flow`（段间衔接）/`limit_check`（期刊限制核对）/`author_contributions`（CRediT 骨架）。参数见各工具 docstring。 | — | dict |
 | 132 | `t_test` | Welch/配对 t 检验 + Cohen's d。 | a, b, paired | dict |
 | 133 | `disambiguate_authors` | 作者消歧分簇（姓名归一+年份跨度）。 | cards | dict |

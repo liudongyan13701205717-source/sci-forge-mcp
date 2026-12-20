@@ -2807,6 +2807,100 @@ def review_score_summary(scores: list) -> dict:
 
 
 @mcp.tool()
+def claims_validate(claims: list, evidence_text: str) -> dict:
+    """论断 vs 证据文本比对（词覆盖 → verified/partial/unverified）。
+
+    Args:
+        claims: 论断列表（字符串或 {claim}）。
+        evidence_text: 证据文本（实验/结果部分）。
+
+    Returns:
+        dict：{ok, verified, results: [{claim, coverage, status}], verdict}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.claims_validate(claims, evidence_text)
+
+
+@mcp.tool()
+def abstract_structure_check(abstract: str) -> dict:
+    """摘要四段结构检查：背景/方法/结果/结论。
+
+    Args:
+        abstract: 摘要文本。
+
+    Returns:
+        dict：{ok, structure, missing, verdict}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.abstract_structure_check(abstract)
+
+
+@mcp.tool()
+def keyword_consistency(text: str, keywords: list) -> dict:
+    """关键词全文一致性：频次/首现/缺席清单。
+
+    Args:
+        text: 原文。
+        keywords: 关键词列表（≤15）。
+
+    Returns:
+        dict：{ok, keywords: [{keyword, count, present}], absent, verdict}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.keyword_consistency(text, keywords)
+
+
+@mcp.tool()
+def reference_recency(references_text: str, stale_years: int = 8) -> dict:
+    """参考文献时效性：近 5 年占比/最旧/超龄计数。
+
+    Args:
+        references_text: References 段文本。
+        stale_years: 超龄阈值，默认 8。
+
+    Returns:
+        dict：{ok, recent_5y_pct, oldest, newest, stale_count, verdict}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.reference_recency(references_text, stale_years=stale_years)
+
+
+@mcp.tool()
+def writing_progress(outline: list, text: str) -> dict:
+    """写作进度：各章节字数 vs 计划，未写章节清单。
+
+    Args:
+        outline: 计划章节列表。
+        text: 当前正文。
+
+    Returns:
+        dict：{ok, outline_n, written_n, section_words, missing_sections, total_words}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.writing_progress(outline, text)
+
+
+@mcp.tool()
+def citation_balance(text: str) -> dict:
+    """引用平衡：各段引用数分布（过密/无引段落统计）。
+
+    Args:
+        text: 原文（空行分段）。
+
+    Returns:
+        dict：{ok, n_paras, counts, mean, overcited_paras, uncited_paras, verdict}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.citation_balance(text)
+
+
+@mcp.tool()
 def research_templates() -> dict:
     """列出内置科研模板（综述/实证/方法/复现/开题/预注册），含章节骨架与引导消息。
 

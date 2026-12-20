@@ -227,7 +227,7 @@ def test_t28_tools_registered_via_stdio():
                 "abstract_check", "deadline_add", "deadline_list",
                 "arxiv_search", "zotero_local"}
     assert expected <= names, f"缺少：{expected - names}"
-    assert len(names) == 176
+    assert len(names) == 182
     assert json.loads(r1)["brief"]["corpus_size"] == 0
     assert json.loads(r2)["ok"] is True
     assert json.loads(r3)["rows"] == 3
@@ -398,7 +398,7 @@ def test_t34_tools_registered_via_stdio():
 
     names, r1, r2 = asyncio.run(_run())
     assert {"bm25_search", "citation_network", "research_gaps", "overlap_matrix"} <= names
-    assert len(names) == 176
+    assert len(names) == 182
     assert json.loads(r1)["hits"][0]["id"] == "a"
     assert json.loads(r2)["ok"] is True
 
@@ -528,3 +528,22 @@ def test_t41_core_kit(tmp_path, monkeypatch):
     assert an.experiment_matrix({}, {'x': list(range(300))})['ok'] is False
     rs = an.review_score_summary([{'scores': {'novelty': 7}}, {'scores': {'novelty': 5}}])
     assert rs['summary']['novelty']['mean'] == 6.0 and rs['consensus'] in ('分歧/中性', '一致偏正')
+
+
+def test_t42_core_kit():
+    from sciforge.workbench import analysis as an
+    cv = an.claims_validate([{"claim": "we achieve 50% speedup"}],
+                            "our method achieves 50% speedup and 2% loss")
+    assert cv["verified"] == 1 and cv["results"][0]["status"] == "verified"
+    asc = an.abstract_structure_check(
+        "However existing methods fail. We propose X. Results show 50%. This suggests applications.")
+    assert asc["verdict"] == "四要素齐全"
+    kc = an.keyword_consistency("pruning methods for pruning", ["pruning", "distillation"])
+    assert kc["absent"] == ["distillation"]
+    rr = an.reference_recency("[1] Smith 2020. [2] Li 2025. [3] Zhao 2015.")
+    assert rr["recent_5y_pct"] == 33 and rr["stale_count"] == 1
+    wp = an.writing_progress(["方法", "实验"], "# 方法\n内容...\n\n# 结论\n...")
+    # 单行仅 2 词 <20 阈值——两章均计入未写
+    assert wp["missing_sections"] == ["方法", "实验"]
+    cb = an.citation_balance("[1]x\n\n[2]y\n\n无引用")
+    assert cb["uncited_paras"] == 1
