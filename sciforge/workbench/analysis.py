@@ -443,3 +443,54 @@ def outline_compare(outline: list, text: str) -> dict[str, Any]:
     return {"ok": True, "planned": len(plan), "written": len(body),
             "missing_sections": missing, "extra_sections": extra,
             "coverage_pct": coverage}
+
+
+# ---------- T37-3: 论断抽取 / 利益冲突检查 ----------
+
+_CLAIM_MARKERS = re.compile(
+    r"(?:we (?:propose|show|demonstrate|find|observe|achieve|present|introduce)|"
+    r"our (?:results?|experiments?|method|approach)|"
+    r"本文(?:提出|证明|发现|实现)|我们(?:提出|证明|发现)|"
+    r"(?:results?|experiments?) (?:show|demonstrate|indicate|suggest))", re.I)
+
+
+def claims_extractor(text: str) -> dict[str, Any]:
+    """从文本抽取可检验论断清单（claim 句 + 类型 + 可检验性粗判）。"""
+    text = str(text or "")
+    if not text.strip():
+        return {"ok": False, "error": "文本为空"}
+    claims = []
+    for s in re.split(r"(?<=[.!?。！？])\s+", text):
+        s = s.strip()
+        m = _CLAIM_MARKERS.search(s)
+        if not m or len(s) < 20:
+            continue
+        kind = "method" if re.search(r"propose|present|introduce|提出", s, re.I) else \
+            "result" if re.search(r"show|demonstrate|achieve|results?|证明|发现", s, re.I) else \
+            "observation"
+        has_number = bool(re.search(r"\d+(\.\d+)?\s*%|\b\d+\.\d+\b", s))
+        claims.append({"claim": s[:250], "type": kind, "has_number": has_number,
+                       "checkable": bool(has_number or kind == "result")})
+    return {"ok": True, "count": len(claims), "claims": claims[:30],
+            "checkable_count": sum(1 for c in claims if c["checkable"])}
+
+
+def conflict_check(text: str) -> dict[str, Any]:
+    """利益冲突声明检查：是否存在 COI 声明、是否提及资助、常见缺项。"""
+    text = str(text or "")
+    if not text.strip():
+        return {"ok": False, "error": "文本为空"}
+    low = _norm(text)
+    has_coi = bool(re.search(r"conflict[s]? of interest|利益冲突|competing interest", low))
+    has_funding = bool(re.search(r"fund(?:ed|ing)?|grant|资助|基金|supported by", low))
+    declares_none = bool(re.search(r"no conflict|无利益冲突|declare(s)? no", low))
+    issues = []
+    if not has_coi:
+        issues.append("未找到利益冲突（COI）声明章节")
+    if has_coi and not has_funding and not declares_none:
+        issues.append("有 COI 声明但未见资助说明")
+    if declares_none:
+        issues.append("已声明无利益冲突（无需处理）")
+        issues.pop(0)
+    return {"ok": True, "has_coi_statement": has_coi, "has_funding_note": has_funding,
+            "declares_none": declares_none, "issues": issues or ["COI 声明完整"]}

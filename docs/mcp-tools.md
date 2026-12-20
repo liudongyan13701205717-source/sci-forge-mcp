@@ -117,6 +117,8 @@
 | 129 | `citation_network` | 引用网络（共享作者/词重合 → 核心文献排序）。 | cards | dict |
 | 130 | `research_gaps` | 多维度缺口分析（年份断层/盲区/来源/综述）。 | topic, cards | dict |
 | 131 | `overlap_matrix` | N 篇文本重合互查矩阵（≤12）。 | texts | dict |
+| 147 | `claims_extractor` | 可检验论断清单抽取。 | text | dict |
+| 148 | `conflict_check` | 利益冲突声明检查。 | text | dict |
 | 132 | `t_test` | Welch/配对 t 检验 + Cohen's d。 | a, b, paired | dict |
 | 133 | `disambiguate_authors` | 作者消歧分簇（姓名归一+年份跨度）。 | cards | dict |
 | 134 | `trend_analysis` | 语料按年高频词 + 新兴/衰退词。 | cards, top_n | dict |

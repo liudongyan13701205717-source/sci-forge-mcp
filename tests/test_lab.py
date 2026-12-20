@@ -227,7 +227,7 @@ def test_t28_tools_registered_via_stdio():
                 "abstract_check", "deadline_add", "deadline_list",
                 "arxiv_search", "zotero_local"}
     assert expected <= names, f"缺少：{expected - names}"
-    assert len(names) == 146
+    assert len(names) == 148
     assert json.loads(r1)["brief"]["corpus_size"] == 0
     assert json.loads(r2)["ok"] is True
     assert json.loads(r3)["rows"] == 3
@@ -398,7 +398,7 @@ def test_t34_tools_registered_via_stdio():
 
     names, r1, r2 = asyncio.run(_run())
     assert {"bm25_search", "citation_network", "research_gaps", "overlap_matrix"} <= names
-    assert len(names) == 146
+    assert len(names) == 148
     assert json.loads(r1)["hits"][0]["id"] == "a"
     assert json.loads(r2)["ok"] is True
 
@@ -460,3 +460,16 @@ def test_t37_core_batch2():
     assert any("断档" in i for i in rf["issues"])
     oc = an.outline_compare(["方法", "实验"], "# 方法\n内容")
     assert oc["coverage_pct"] == 50 and oc["missing_sections"] == ["实验"]
+
+
+def test_t37_claims_and_coi():
+    from sciforge.workbench import analysis as an
+    c = an.claims_extractor(
+        "We propose a pruning method. Results show 50% speedup with 2% loss. "
+        "The weather is nice.")
+    assert c["ok"] and c["count"] == 2 and c["checkable_count"] >= 1
+    assert an.claims_extractor("")["ok"] is False
+    co = an.conflict_check("The authors declare no conflict of interest. Funded by NSFC.")
+    assert co["ok"] and co["declares_none"] and co["issues"] == ["COI 声明完整"]
+    co2 = an.conflict_check("We describe the method only.")
+    assert co2["has_coi_statement"] is False

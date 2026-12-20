@@ -2353,6 +2353,36 @@ def outline_compare(outline: list, text: str) -> dict:
 
 
 @mcp.tool()
+def claims_extractor(text: str) -> dict:
+    """从文本抽取可检验论断清单（claim 句 + 类型 + 可检验性粗判）。
+
+    Args:
+        text: 原文。
+
+    Returns:
+        dict：{ok, claims: [{claim, type, has_number, checkable}], checkable_count}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.claims_extractor(text)
+
+
+@mcp.tool()
+def conflict_check(text: str) -> dict:
+    """利益冲突（COI）声明检查：声明存在性/资助说明/缺项。
+
+    Args:
+        text: 论文相关段落（含 COI/Acknowledgement）。
+
+    Returns:
+        dict：{ok, has_coi_statement, has_funding_note, declares_none, issues}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.conflict_check(text)
+
+
+@mcp.tool()
 def research_templates() -> dict:
     """列出内置科研模板（综述/实证/方法/复现/开题/预注册），含章节骨架与引导消息。
 
