@@ -227,7 +227,7 @@ def test_t28_tools_registered_via_stdio():
                 "abstract_check", "deadline_add", "deadline_list",
                 "arxiv_search", "zotero_local"}
     assert expected <= names, f"缺少：{expected - names}"
-    assert len(names) == 141
+    assert len(names) == 146
     assert json.loads(r1)["brief"]["corpus_size"] == 0
     assert json.loads(r2)["ok"] is True
     assert json.loads(r3)["rows"] == 3
@@ -398,7 +398,7 @@ def test_t34_tools_registered_via_stdio():
 
     names, r1, r2 = asyncio.run(_run())
     assert {"bm25_search", "citation_network", "research_gaps", "overlap_matrix"} <= names
-    assert len(names) == 141
+    assert len(names) == 146
     assert json.loads(r1)["hits"][0]["id"] == "a"
     assert json.loads(r2)["ok"] is True
 
@@ -444,3 +444,19 @@ def test_t37_quality_kit():
                            "authors": "Li, W.", "type": "article"}])
     assert cs["year_dist"] == {"2024": 1} and cs["top_authors"][0][0] == "Li, W."
     assert an.pdf_sections("Z:/nope.pdf")["ok"] is False
+
+
+def test_t37_core_batch2():
+    from sciforge.workbench import analysis as an
+    d = an.sentence_diff("Old idea about pruning. Keep this.",
+                         "New idea about pruning rates. Keep this.")
+    assert d["n_removed"] == 1 and d["n_added"] == 1 and d["modified"][0]["similarity"] >= 0.5
+    vm = an.venue_match("Pruning LLMs", "We prune models.",
+                        [{"name": "NeurIPS", "keywords": ["pruning", "models"]}])
+    assert vm["matches"][0]["score"] > 0
+    t = an.terminology_check("e-mail vs email and E-mail again")
+    assert t["n_inconsistent"] >= 1
+    rf = an.ref_format_check("[1] Smith. T. 2024.\n[3] Li. X. 2025.")
+    assert any("断档" in i for i in rf["issues"])
+    oc = an.outline_compare(["方法", "实验"], "# 方法\n内容")
+    assert oc["coverage_pct"] == 50 and oc["missing_sections"] == ["实验"]

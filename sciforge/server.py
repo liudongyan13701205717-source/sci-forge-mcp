@@ -2274,6 +2274,85 @@ def pdf_sections(pdf_path: str) -> dict:
 
 
 @mcp.tool()
+def sentence_diff(old: str, new: str) -> dict:
+    """两版本文本逐句对照：新增/删除/修改清单（改稿对照）。
+
+    Args:
+        old: 旧版文本。
+        new: 新版文本。
+
+    Returns:
+        dict：{ok, added, removed, modified: [{removed, modified_to, similarity}]}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.sentence_diff(old, new)
+
+
+@mcp.tool()
+def venue_match(title: str, abstract: str, venues: list) -> dict:
+    """论文 → 候选 venue 匹配评分（标题+摘要词与 venue 定位词重合）。
+
+    Args:
+        title: 论文标题。
+        abstract: 摘要。
+        venues: [{name, keywords: [..]}]。
+
+    Returns:
+        dict：{ok, matches: [{name, score, matched}]}（按分排序）。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.venue_match(title, abstract, venues)
+
+
+@mcp.tool()
+def terminology_check(text: str) -> dict:
+    """术语一致性：同一概念的多种写法检测（连字符/大小写/单复数变体）。
+
+    Args:
+        text: 原文。
+
+    Returns:
+        dict：{ok, n_inconsistent, inconsistent: [{canonical, variants, n}]}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.terminology_check(text)
+
+
+@mcp.tool()
+def ref_format_check(references_text: str) -> dict:
+    """参考文献格式一致性：编号断档/缺年份/作者风格混杂。
+
+    Args:
+        references_text: References 段文本。
+
+    Returns:
+        dict：{ok, n_entries, issues: [...]}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.ref_format_check(references_text)
+
+
+@mcp.tool()
+def outline_compare(outline: list, text: str) -> dict:
+    """大纲 vs 实际文章比对：缺写章节/计划外章节/覆盖率。
+
+    Args:
+        outline: 计划章节名列表。
+        text: 正文（# 标题行识别章节）。
+
+    Returns:
+        dict：{ok, planned, written, missing_sections, extra_sections, coverage_pct}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.outline_compare(outline, text)
+
+
+@mcp.tool()
 def research_templates() -> dict:
     """列出内置科研模板（综述/实证/方法/复现/开题/预注册），含章节骨架与引导消息。
 
