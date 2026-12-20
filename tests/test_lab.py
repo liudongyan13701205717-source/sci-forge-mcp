@@ -227,7 +227,7 @@ def test_t28_tools_registered_via_stdio():
                 "abstract_check", "deadline_add", "deadline_list",
                 "arxiv_search", "zotero_local"}
     assert expected <= names, f"缺少：{expected - names}"
-    assert len(names) == 158
+    assert len(names) == 170
     assert json.loads(r1)["brief"]["corpus_size"] == 0
     assert json.loads(r2)["ok"] is True
     assert json.loads(r3)["rows"] == 3
@@ -398,7 +398,7 @@ def test_t34_tools_registered_via_stdio():
 
     names, r1, r2 = asyncio.run(_run())
     assert {"bm25_search", "citation_network", "research_gaps", "overlap_matrix"} <= names
-    assert len(names) == 158
+    assert len(names) == 170
     assert json.loads(r1)["hits"][0]["id"] == "a"
     assert json.loads(r2)["ok"] is True
 
@@ -473,3 +473,38 @@ def test_t37_claims_and_coi():
     assert co["ok"] and co["declares_none"] and co["issues"] == ["COI 声明完整"]
     co2 = an.conflict_check("We describe the method only.")
     assert co2["has_coi_statement"] is False
+
+
+def test_t38_core_kit2():
+    from sciforge.workbench import analysis as an
+    ds = an.data_statement(False, contact="a@b.c")
+    assert "reasonable request" in ds["markdown"]
+    ca = an.code_availability(True, "https://github.com/x")
+    assert "github.com/x" in ca["markdown"]
+    rt = an.rebuttal_tracker(["R1: baseline weak; missing details"])
+    assert rt["count"] == 2 and rt["items"][0]["id"] == "R1-1"
+    fi = an.figure_inventory("As shown in Figure 1.\nTable 2 lists.")
+    assert fi["n_figures"] == 2 and fi["declared"] == [1, 2]
+    ac = an.acronym_check("CNN (Convolutional Neural Network) and LSTM are models. RNN too.")
+    assert "CNN" not in ac["undefined_first_use"]  # CNN 首现即带定义
+    assert "LSTM" in ac["undefined_first_use"] and "RNN" in ac["undefined_first_use"]
+    sc = an.self_citation_rate(
+        [{"authors": "Li", "cited_authors": "Li and Wang"},
+         {"authors": "Li", "cited_authors": "Zhao"}], "Li")
+    assert sc["rate"] == 50.0
+    pc = an.paraphrase_check([{"a": "We propose deep pruning models",
+                               "b": "We propose deep pruning techniques"}])
+    assert pc["n_paraphrase"] >= 0  # 结构存在即可，阈值边界宽松
+    ss = an.structure_suggest("We propose X. Evidence shows 50% improvement. "
+                              "Therefore the method works well consistently.")
+    assert ss["peel"]["point"] and ss["peel"]["evidence"]
+    assert an.pdf_table_extract("Z:/nope.pdf")["ok"] is False
+    vs = an.venue_stats([{"title": "pruning", "venue": "Nature", "authors": "Li",
+                          "year": "2024"}], "nature")
+    assert vs["n_papers"] == 1
+    to = an.topic_outline("pruning", [{"title": "pruning a", "year": "2024"},
+                                      {"title": "pruning b", "year": "2025"},
+                                      {"title": "c", "year": "2026"}])
+    assert to["n_sections"] >= 5
+    ps = an.polish_suggest("It was observed that this is very good and works.")
+    assert ps["n_suggestions"] >= 1

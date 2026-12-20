@@ -119,6 +119,18 @@
 | 131 | `overlap_matrix` | N 篇文本重合互查矩阵（≤12）。 | texts | dict |
 | 147 | `claims_extractor` | 可检验论断清单抽取。 | text | dict |
 | 148 | `conflict_check` | 利益冲突声明检查。 | text | dict |
+| 159 | `data_statement` | 数据可用性声明骨架。 | has_public, repo_url, contact | dict |
+| 160 | `code_availability` | 代码可用性声明骨架。 | has_code, repo_url | dict |
+| 161 | `rebuttal_tracker` | 审稿意见逐条跟踪（R{n}-{m} 编号）。 | reviews | dict |
+| 162 | `figure_inventory` | 图表提及位置核对。 | text | dict |
+| 163 | `acronym_check` | 缩写首次定义检查。 | text | dict |
+| 164 | `self_citation_rate` | 自引率粗算。 | cards, author | dict |
+| 165 | `paraphrase_check` | 同义改写检测。 | sent_pairs | dict |
+| 166 | `structure_suggest` | 段落 PEEL 结构建议。 | paragraph | dict |
+| 167 | `pdf_table_extract` | PDF 表格启发式提取。 | pdf_path | dict |
+| 168 | `venue_stats` | 单 venue 概览。 | cards, venue | dict |
+| 169 | `topic_outline` | 主题→综述大纲骨架。 | topic, cards | dict |
+| 170 | `polish_suggest` | 改写建议清单。 | text | dict |
 | 149-158 | `author_profile`（作者全景）/`coauthor_graph`（合作者网络）/`title_suggest`（标题建议）/`bibtex_validate`/`doi_validate`/`url_check`（批量链接检查）/`word_freq_compare`（词汇分布差异）/`paragraph_flow`（段间衔接）/`limit_check`（期刊限制核对）/`author_contributions`（CRediT 骨架）。参数见各工具 docstring。 | — | dict |
 | 132 | `t_test` | Welch/配对 t 检验 + Cohen's d。 | a, b, paired | dict |
 | 133 | `disambiguate_authors` | 作者消歧分簇（姓名归一+年份跨度）。 | cards | dict |
