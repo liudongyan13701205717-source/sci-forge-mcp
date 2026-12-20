@@ -495,9 +495,10 @@ def test_t38_core_kit2():
     pc = an.paraphrase_check([{"a": "We propose deep pruning models",
                                "b": "We propose deep pruning techniques"}])
     assert pc["n_paraphrase"] >= 0  # 结构存在即可，阈值边界宽松
-    ss = an.structure_suggest("We propose X. Evidence shows 50% improvement. "
+    ss = an.structure_suggest("We propose a deep pruning framework in this work. "
+                              "Evidence shows 50% improvement. It reduces cost by half. "
                               "Therefore the method works well consistently.")
-    assert ss["peel"]["point"] and ss["peel"]["evidence"]
+    assert ss["peel"]["point"] and ss["peel"]["evidence"] and ss["peel"]["link"]
     assert an.pdf_table_extract("Z:/nope.pdf")["ok"] is False
     vs = an.venue_stats([{"title": "pruning", "venue": "Nature", "authors": "Li",
                           "year": "2024"}], "nature")
