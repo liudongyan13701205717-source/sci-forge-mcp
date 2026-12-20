@@ -227,7 +227,7 @@ def test_t28_tools_registered_via_stdio():
                 "abstract_check", "deadline_add", "deadline_list",
                 "arxiv_search", "zotero_local"}
     assert expected <= names, f"缺少：{expected - names}"
-    assert len(names) == 131
+    assert len(names) == 136
     assert json.loads(r1)["brief"]["corpus_size"] == 0
     assert json.loads(r2)["ok"] is True
     assert json.loads(r3)["rows"] == 3
@@ -398,6 +398,34 @@ def test_t34_tools_registered_via_stdio():
 
     names, r1, r2 = asyncio.run(_run())
     assert {"bm25_search", "citation_network", "research_gaps", "overlap_matrix"} <= names
-    assert len(names) == 131
+    assert len(names) == 136
     assert json.loads(r1)["hits"][0]["id"] == "a"
     assert json.loads(r2)["ok"] is True
+
+
+def test_t36_analysis_kit():
+    from sciforge.workbench import analysis as an
+    # 统计检验
+    r = an.t_test([8.2, 8.5, 8.9, 8.4], [7.1, 7.4, 7.8, 7.2])
+    assert r["ok"] and r["significant"] and r["effect"] == "大"
+    assert an.t_test([1, 2], [1, 2, 3], paired=True)["ok"] is False
+    # 作者消歧
+    cards = [
+        {"title": "Pruning A", "authors": "Li, W. and Zhang", "year": "2024"},
+        {"title": "Pruning B", "authors": "Li, W.", "year": "2026"},
+        {"title": "Other", "authors": "Wang, Q.", "year": "2025"},
+    ]
+    d = an.disambiguate_authors(cards)
+    assert d["ok"] and d["n_authors"] == 3  # li_w ×2、zhang、wang_q
+    top = d["people"][0]
+    assert top["key"] == "li_w" and top["papers"] == 2 and "2024" in top["year_span"]
+    # 时序趋势
+    tr = an.trend_analysis(cards + [{"title": "Survey of pruning", "authors": "X", "year": "2025"}])
+    assert tr["ok"] and len(tr["years"]) >= 2
+    assert any("pruning" in w for w in tr["fading"]) is not None  # 结构存在
+    # 综述初稿
+    rd = an.review_draft("pruning", cards)
+    assert rd["ok"] and rd["themes"] >= 1 and "## " in rd["markdown"] or "### " in rd["markdown"]
+    assert an.review_draft("x", cards[:2])["ok"] is False
+    # PDF 链路（坏路径优雅报错）
+    assert an.paper_pipeline("Z:/nope.pdf")["ok"] is False

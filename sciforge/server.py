@@ -2119,6 +2119,85 @@ def overlap_matrix(texts: list) -> dict:
 
 
 @mcp.tool()
+def t_test(a: list, b: list, paired: bool = False) -> dict:
+    """Welch/配对 t 检验 + Cohen's d 效应量（实验台账外的快速显著性判断）。
+
+    Args:
+        a: 第一组数值。
+        b: 第二组数值。
+        paired: 配对检验（等长），默认 false。
+
+    Returns:
+        dict：{ok, t, df, p_approx, cohens_d, effect, significant, verdict}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.t_test(a, b, paired=paired)
+
+
+@mcp.tool()
+def disambiguate_authors(cards: list) -> dict:
+    """作者消歧：姓+名首字母归一分簇，配合论文与年份跨度。
+
+    Args:
+        cards: 文献卡片列表。
+
+    Returns:
+        dict：{ok, n_authors, people: [{key, papers, year_span, titles}]}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.disambiguate_authors(cards)
+
+
+@mcp.tool()
+def trend_analysis(cards: list, top_n: int = 8) -> dict:
+    """时序趋势：语料按年的高频词 + 新兴词（近两年首现）+ 衰退词（早期后消失）。
+
+    Args:
+        cards: 文献卡片列表（需覆盖 ≥2 个年份）。
+        top_n: 每年取前 N 高频词，默认 8。
+
+    Returns:
+        dict：{ok, years, yearly_top, emerging, fading}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.trend_analysis(cards, top_n=top_n)
+
+
+@mcp.tool()
+def review_draft(topic: str, cards: list) -> dict:
+    """综述自动初稿：词共现聚类分主题 → 各节代表文献 + 引用嵌入（人工改写基底）。
+
+    Args:
+        topic: 综述主题。
+        cards: 文献卡片（≥3 篇）。
+
+    Returns:
+        dict：{ok, markdown, themes, clustered, orphan}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.review_draft(topic, cards)
+
+
+@mcp.tool()
+def paper_pipeline(pdf_path: str) -> dict:
+    """PDF 一键链：解析（标题/作者/分节）→ References 引文提取 → 结构化产出。
+
+    Args:
+        pdf_path: 本地 PDF 路径（可来自 papers_list/arxiv_download）。
+
+    Returns:
+        dict：{ok, title, authors, sections, references: {count, cards}}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.paper_pipeline(pdf_path)
+
+
+@mcp.tool()
 def research_templates() -> dict:
     """列出内置科研模板（综述/实证/方法/复现/开题/预注册），含章节骨架与引导消息。
 

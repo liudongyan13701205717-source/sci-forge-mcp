@@ -1,7 +1,7 @@
-# MCP 工具清单（131 个）
+# MCP 工具清单（136 个）
 
 > 本文档由 `scripts/gen_mcp_tools_doc.py` 从 `sciforge/server.py` 生成。
-> 静态扫描 `@mcp.tool()` 计 131 个，运行时 `mcp.list_tools()` 计 131 个，两侧一致；不一致时脚本报错退出。
+> 静态扫描 `@mcp.tool()` 计 136 个，运行时 `mcp.list_tools()` 计 136 个，两侧一致；不一致时脚本报错退出。
 > 重新生成：`python scripts/gen_mcp_tools_doc.py --write`
 
 ## 工具总表
@@ -117,6 +117,11 @@
 | 129 | `citation_network` | 引用网络（共享作者/词重合 → 核心文献排序）。 | cards | dict |
 | 130 | `research_gaps` | 多维度缺口分析（年份断层/盲区/来源/综述）。 | topic, cards | dict |
 | 131 | `overlap_matrix` | N 篇文本重合互查矩阵（≤12）。 | texts | dict |
+| 132 | `t_test` | Welch/配对 t 检验 + Cohen's d。 | a, b, paired | dict |
+| 133 | `disambiguate_authors` | 作者消歧分簇（姓名归一+年份跨度）。 | cards | dict |
+| 134 | `trend_analysis` | 语料按年高频词 + 新兴/衰退词。 | cards, top_n | dict |
+| 135 | `review_draft` | 综述自动初稿（主题聚类+引用嵌入）。 | topic, cards | dict |
+| 136 | `paper_pipeline` | PDF→解析→引文提取一键链。 | pdf_path | dict |
 | 101-116 | T28 真实世界工具集：`research_pipeline`（开题编排）/`citation_extract`（引文提取）/`text_overlap`（重合检测）/`gantt_plan`（排期甘特）/`hypothesis_list`·`hypothesis_update`（假设追踪）/`data_profile`（CSV 体检）/`experiment_log`·`experiment_list`（实验台账）/`df_to_latex`（booktabs 表格）/`email_draft`（学术邮件）/`abstract_check`（摘要体检）/`deadline_add`·`deadline_list`（截稿倒计时）/`arxiv_search`（arXiv API）/`zotero_local`（Zotero 本地 API）。参数见各工具 docstring。 | — | dict |
 | 79 | `research_templates` | 内置科研模板（综述/实证/方法/复现/开题/预注册），含章节骨架与引导消息。 | - | dict |
 | 80 | `research_template` | 取单个模板完整内容。 | id | dict |
@@ -717,5 +722,5 @@ Returns: dict：{ok, disciplines, count}。
 import asyncio
 from sciforge.server import mcp
 tools = asyncio.run(mcp.list_tools())
-assert len(tools) == 131
+assert len(tools) == 136
 ```
