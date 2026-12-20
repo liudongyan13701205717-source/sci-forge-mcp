@@ -227,7 +227,7 @@ def test_t28_tools_registered_via_stdio():
                 "abstract_check", "deadline_add", "deadline_list",
                 "arxiv_search", "zotero_local"}
     assert expected <= names, f"缺少：{expected - names}"
-    assert len(names) == 136
+    assert len(names) == 141
     assert json.loads(r1)["brief"]["corpus_size"] == 0
     assert json.loads(r2)["ok"] is True
     assert json.loads(r3)["rows"] == 3
@@ -398,7 +398,7 @@ def test_t34_tools_registered_via_stdio():
 
     names, r1, r2 = asyncio.run(_run())
     assert {"bm25_search", "citation_network", "research_gaps", "overlap_matrix"} <= names
-    assert len(names) == 136
+    assert len(names) == 141
     assert json.loads(r1)["hits"][0]["id"] == "a"
     assert json.loads(r2)["ok"] is True
 
@@ -429,3 +429,18 @@ def test_t36_analysis_kit():
     assert an.review_draft("x", cards[:2])["ok"] is False
     # PDF 链路（坏路径优雅报错）
     assert an.paper_pipeline("Z:/nope.pdf")["ok"] is False
+
+
+def test_t37_quality_kit():
+    from sciforge.workbench import analysis as an
+    r = an.keyword_extract("Pruning methods for models. Pruning reduces cost.")
+    assert r["ok"] and r["keywords"][0][0] in ("pruning", "methods", "reduces", "cost")
+    assert an.keyword_extract("")["ok"] is False
+    rd = an.readability("Short one. Short two. " * 3)
+    assert rd["ok"] and rd["sentences"] == 6
+    cd = an.citation_density("段落无引用 " * 30 + "\n\n有（Smith, 2024）引用。")
+    assert cd["thin_paragraphs"] == 1 and "1 个长段落无引用" in cd["verdict"]
+    cs = an.corpus_stats([{"title": "a", "year": "2024", "venue": "N",
+                           "authors": "Li, W.", "type": "article"}])
+    assert cs["year_dist"] == {"2024": 1} and cs["top_authors"][0][0] == "Li, W."
+    assert an.pdf_sections("Z:/nope.pdf")["ok"] is False

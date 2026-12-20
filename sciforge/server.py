@@ -2198,6 +2198,82 @@ def paper_pipeline(pdf_path: str) -> dict:
 
 
 @mcp.tool()
+def keyword_extract(text: str, top_n: int = 10) -> dict:
+    """TF-IDF 风格关键词抽取（单文档，报告/摘要用）。
+
+    Args:
+        text: 原文。
+        top_n: 关键词上限，默认 10。
+
+    Returns:
+        dict：{ok, keywords: [(word, score)], n_words, n_sents}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.keyword_extract(text, top_n=top_n)
+
+
+@mcp.tool()
+def readability(text: str) -> dict:
+    """可读性体检：句长分布/段落结构/长句比例/中英占比 + 改进建议。
+
+    Args:
+        text: 原文。
+
+    Returns:
+        dict：{ok, sentences, avg_sentence_len, paragraphs, cn_en_ratio, issues}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.readability(text)
+
+
+@mcp.tool()
+def citation_density(text: str) -> dict:
+    """逐段引用密度：找出无引用的长段落（审稿自查）。
+
+    Args:
+        text: 原文（空行分段）。
+
+    Returns:
+        dict：{ok, paragraphs, thin_paragraphs, details, verdict}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.citation_density(text)
+
+
+@mcp.tool()
+def corpus_stats(cards: list) -> dict:
+    """文献库全景统计：年份分布 / venue Top / 作者 Top / 类型分布。
+
+    Args:
+        cards: 文献卡片列表。
+
+    Returns:
+        dict：{ok, n, year_dist, top_venues, top_authors, types}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.corpus_stats(cards)
+
+
+@mcp.tool()
+def pdf_sections(pdf_path: str) -> dict:
+    """PDF → 分节全文（阅读模式数据源）：标题/作者/各节文本与词数。
+
+    Args:
+        pdf_path: 本地 PDF 路径。
+
+    Returns:
+        dict：{ok, title, authors, sections: [{heading, text, words}]}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.pdf_sections(pdf_path)
+
+
+@mcp.tool()
 def research_templates() -> dict:
     """列出内置科研模板（综述/实证/方法/复现/开题/预注册），含章节骨架与引导消息。
 

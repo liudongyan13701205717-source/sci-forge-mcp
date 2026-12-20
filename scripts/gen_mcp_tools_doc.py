@@ -71,6 +71,8 @@ GROUPS = [
     ("文献智能", ("bm25_search", "citation_network", "research_gaps", "overlap_matrix")),
     ("统计分析", ("t_test", "disambiguate_authors", "trend_analysis", "review_draft",
                 "paper_pipeline")),
+    ("写作质检", ("keyword_extract", "readability", "citation_density", "corpus_stats",
+                "pdf_sections")),
 ]
 
 
