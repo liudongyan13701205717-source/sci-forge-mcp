@@ -227,7 +227,7 @@ def test_t28_tools_registered_via_stdio():
                 "abstract_check", "deadline_add", "deadline_list",
                 "arxiv_search", "zotero_local"}
     assert expected <= names, f"缺少：{expected - names}"
-    assert len(names) == 199
+    assert len(names) == 219
     assert json.loads(r1)["brief"]["corpus_size"] == 0
     assert json.loads(r2)["ok"] is True
     assert json.loads(r3)["rows"] == 3
@@ -398,7 +398,7 @@ def test_t34_tools_registered_via_stdio():
 
     names, r1, r2 = asyncio.run(_run())
     assert {"bm25_search", "citation_network", "research_gaps", "overlap_matrix"} <= names
-    assert len(names) == 199
+    assert len(names) == 219
     assert json.loads(r1)["hits"][0]["id"] == "a"
     assert json.loads(r2)["ok"] is True
 
@@ -591,3 +591,62 @@ def test_t47_research_workbench():
     rc = an.randomization_check({"g1": ["a", "b"], "g2": ["c", "d"]},
                                 {"age": {"a": 20, "b": 22, "c": 21, "d": 23}})
     assert "age" in rc["baseline"]
+
+
+def test_t48_advanced_stats():
+    from sciforge.workbench import analysis as an
+    # 元分析
+    ma = an.meta_analysis_pooled([0.5, 0.8, 0.3], [0.04, 0.09, 0.05])
+    assert ma["ok"] and abs(ma["pooled_effect"] - 0.49) < 0.02
+    assert 0 <= ma["heterogeneity"]["I_squared"] <= 100
+    assert an.meta_analysis_pooled([1.0], [0.1])["ok"] is False
+    fp = an.funnel_plot_data([0.5, 0.8, 0.3, 0.6], [0.2, 0.3, 0.22, 0.25])
+    assert fp["ok"] and "egger" in fp
+    sg = an.heterogeneity_subgroup([0.5, 0.6, 0.1, 0.2, 0.7, 0.8], [0.04] * 6,
+                                   ["A", "A", "B", "B", "A", "B"])
+    assert sg["ok"] and "between_group" in sg
+    fr = an.forest_plot_rows([0.5, 0.3], [[0.1, 0.9], [-0.2, 0.8]], ["s1", "s2"])
+    assert fr["rows"][0]["significant"] and not fr["rows"][1]["significant"]  # 第二条 CI 含 0
+    # 贝叶斯（JZS：单调递增 + 量级）
+    bfs = [an.bayes_factor_t(t, 30, 30)["BF10"] for t in (0.5, 2.0, 3.0, 4.0)]
+    assert bfs == sorted(bfs), f"BF 应随 t 单调递增: {bfs}"
+    assert 10 < bfs[2] < 200  # t=3, n=60 → very strong
+    ci = an.credible_interval_estimate(0.3, 0.1)
+    assert ci["excludes_zero"] and ci["ci"][0] > 0
+    bu = an.bayesian_update_beta(1, 1, 8, 10)
+    assert abs(bu["posterior"]["mean"] - 0.75) < 1e-9
+    # 回归（用非共线数据）
+    X = [[1, 1], [2, 1], [3, 2], [4, 2], [5, 3], [6, 3], [7, 4], [8, 4]]
+    y = [2.1, 3.0, 4.9, 6.1, 7.9, 9.2, 10.8, 12.1]
+    ols = an.ols_regression(X, y, ["a", "b"])
+    assert ols["ok"] and ols["r_squared"] > 0.99
+    assert any(c["significant"] for c in ols["coefficients"])
+    lr = an.logistic_regression([[1], [2], [3], [4], [5], [6], [7], [8]],
+                                [0, 0, 0, 0, 1, 1, 1, 1], ["x"])
+    assert lr["ok"] and lr["accuracy"] == 1.0 and lr["auc"] == 1.0
+    km = an.survival_km([1, 2, 3, 4, 5, 6, 7, 8], [1, 0, 1, 1, 0, 1, 0, 1],
+                        ["A", "A", "A", "A", "B", "B", "B", "B"])
+    assert km["ok"] and "logrank" in km
+    # ML 评估
+    cr = an.classification_report([0, 0, 1, 1, 1, 0], [0, 1, 1, 1, 0, 0])
+    assert cr["accuracy"] == 0.6667 and "confusion_matrix" in cr  # 4/6 对
+    cv = an.cross_validation_scores([0.8, 0.82, 0.79, 0.81, 0.83])
+    assert abs(cv["mean"] - 0.81) < 1e-9 and "稳定" in cv["stability"]
+    lc = an.learning_curve_data([100, 500, 1000], [0.99, 0.98, 0.97], [0.7, 0.8, 0.88])
+    assert lc["more_data_helps"] and "拟合" in lc["diagnosis"]
+    ab = an.ablation_summary({"acc": 0.9}, {"no-attn": {"acc": 0.85}, "no-aug": {"acc": 0.88}})
+    assert ab["most_important"] == "no-attn"
+    # 稳健性
+    bs = an.bootstrap_ci(list(range(1, 9)), "mean")
+    assert bs["ci"][0] < 4.5 < bs["ci"][1]
+    pt = an.permutation_test([1, 2, 3, 4], [3, 4, 5, 6])
+    assert 0 < pt["p"] <= 1
+    sa = an.sensitivity_analysis(100, {"A": 102, "B": 85, "C": 99})
+    assert sa["critical_assumptions"] == ["B"] and not sa["robust"]
+    # 数据清洗
+    od = an.outlier_detect([1, 2, 3, 4, 5, 100])
+    assert od["n_outliers"] == 1 and od["outliers"][0]["value"] == 100
+    md = an.missing_data_plan({"a": [1, None, 3, None, 5], "b": [1, 2, 3, 4, 5]})
+    assert md["columns"]["a"]["missing"] == 2
+    nz = an.data_normalization([1, 2, 3, 4, 5], "minmax")
+    assert nz["normalized"][0] == 0.0 and nz["normalized"][-1] == 1.0

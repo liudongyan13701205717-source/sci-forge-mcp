@@ -3185,6 +3185,350 @@ def randomization_check(assignment: dict, baseline: dict = None) -> dict:
 
 
 @mcp.tool()
+def meta_analysis_pooled(effects: list, variances: list, method: str = "random") -> dict:
+    """元分析汇总效应量：逆方差加权 + DerSimonian-Laird τ² + Q/I² 异质性。
+
+    Args:
+        effects: 各研究效应量。
+        variances: 各研究方差。
+        method: fixed 或 random（默认）。
+
+    Returns:
+        dict：{ok, pooled_effect, se, ci95, p_approx, heterogeneity: {Q, I_squared, tau_squared}}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.meta_analysis_pooled(effects, variances, method=method)
+
+
+@mcp.tool()
+def funnel_plot_data(effects: list, ses: list) -> dict:
+    """漏斗图数据 + Egger 回势检验（发表偏倚）。
+
+    Args:
+        effects: 各研究效应量。
+        ses: 各研究标准误。
+
+    Returns:
+        dict：{ok, points, egger: {intercept, t, bias_indicated}, asymmetry}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.funnel_plot_data(effects, ses)
+
+
+@mcp.tool()
+def heterogeneity_subgroup(effects: list, variances: list, subgroups: list) -> dict:
+    """亚组分析：按亚组汇总 + 组间 Q 检验。
+
+    Args:
+        effects: 各研究效应量。
+        variances: 各研究方差。
+        subgroups: 各研究所属亚组名。
+
+    Returns:
+        dict：{ok, subgroups: {组: {k, pooled, ci95, I_squared}}, between_group: {Q_between, p_approx}}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.heterogeneity_subgroup(effects, variances, subgroups)
+
+
+@mcp.tool()
+def forest_plot_rows(effects: list, cis: list, labels: list = None) -> dict:
+    """森林图行数据（各研究效应+CI，供表格/图表渲染）。
+
+    Args:
+        effects: 各研究效应量。
+        cis: 各研究 CI [[lo, hi], …]。
+        labels: 研究标签。
+
+    Returns:
+        dict：{ok, rows: [{label, effect, ci_lo, ci_hi, significant}], x_range}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.forest_plot_rows(effects, cis, labels)
+
+
+@mcp.tool()
+def bayes_factor_t(t_stat: float, n1: int, n2: int, prior_scale: float = 0.707) -> dict:
+    """独立样本 t 检验的 JZS 贝叶斯因子 BF₁₀。
+
+    Args:
+        t_stat: t 统计量。
+        n1: 组 1 样本量。
+        n2: 组 2 样本量。
+        prior_scale: Cauchy 先验尺度，默认 0.707。
+
+    Returns:
+        dict：{ok, BF10, BF01, verdict, strength}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.bayes_factor_t(t_stat, n1, n2, prior_scale)
+
+
+@mcp.tool()
+def credible_interval_estimate(post_mean: float, post_sd: float, cred: float = 0.95) -> dict:
+    """后验可信区间（正态近似）。
+
+    Args:
+        post_mean: 后验均值。
+        post_sd: 后验标准差。
+        cred: 可信水平，默认 0.95。
+
+    Returns:
+        dict：{ok, ci, excludes_zero, interpretation}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.credible_interval_estimate(post_mean, post_sd, cred)
+
+
+@mcp.tool()
+def bayesian_update_beta(prior_alpha: float, prior_beta: float,
+                         successes: int, trials: int) -> dict:
+    """Beta-Binomial 共轭更新：先验 + 数据 → 后验均值/95% 可信区间。
+
+    Args:
+        prior_alpha: 先验 Beta α。
+        prior_beta: 先验 Beta β。
+        successes: 成功数。
+        trials: 试验数。
+
+    Returns:
+        dict：{ok, prior, data, posterior: {alpha, beta, mean, ci95}, shrinkage}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.bayesian_update_beta(prior_alpha, prior_beta, successes, trials)
+
+
+@mcp.tool()
+def ols_regression(X: list, y: list, feature_names: list = None) -> dict:
+    """多元线性回归（OLS，纯 Python）：系数/SE/t/R²。
+
+    Args:
+        X: 自变量矩阵（n×k）。
+        y: 因变量。
+        feature_names: 自变量名。
+
+    Returns:
+        dict：{ok, coefficients: [{name, beta, se, t, p_approx, significant}], r_squared, adj_r_squared}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.ols_regression(X, y, feature_names)
+
+
+@mcp.tool()
+def logistic_regression(X: list, y: list, feature_names: list = None,
+                        iterations: int = 100, lr: float = 0.1) -> dict:
+    """逻辑回归（梯度下降）：标准化系数/几率比/准确率/AUC。
+
+    Args:
+        X: 自变量矩阵。
+        y: 0/1 标签。
+        feature_names: 自变量名。
+        iterations: 迭代次数。
+        lr: 学习率。
+
+    Returns:
+        dict：{ok, coefficients: [{name, beta_std, odds_ratio}], accuracy, auc}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.logistic_regression(X, y, feature_names, iterations, lr)
+
+
+@mcp.tool()
+def survival_km(times: list, events: list, groups: list = None) -> dict:
+    """Kaplan-Meier 生存曲线（+两组 log-rank 检验）。
+
+    Args:
+        times: 生存时间。
+        events: 事件指示（1=事件，0=删失）。
+        groups: 组别（两组时做 log-rank）。
+
+    Returns:
+        dict：{ok, curve 或 groups: {组: {curve, median}}, logrank: {chi2, p_approx}}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.survival_km(times, events, groups)
+
+
+@mcp.tool()
+def classification_report(y_true: list, y_pred: list, labels: list = None) -> dict:
+    """分类评估：混淆矩阵 + 每类 P/R/F1 + 宏平均。
+
+    Args:
+        y_true: 真实标签。
+        y_pred: 预测标签。
+        labels: 标签列表（可省略）。
+
+    Returns:
+        dict：{ok, accuracy, macro_f1, confusion_matrix, per_class, worst_class}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.classification_report(y_true, y_pred, labels)
+
+
+@mcp.tool()
+def cross_validation_scores(scores_folds: list, metric: str = "accuracy") -> dict:
+    """交叉验证汇总：均值/SD/95%CI + 稳定性。
+
+    Args:
+        scores_folds: 各折得分。
+        metric: 指标名。
+
+    Returns:
+        dict：{ok, mean, sd, ci95, folds, stability}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.cross_validation_scores(scores_folds, metric)
+
+
+@mcp.tool()
+def learning_curve_data(train_sizes: list, train_scores: list, val_scores: list) -> dict:
+    """学习曲线诊断：过拟合/欠拟合/是否需要更多数据。
+
+    Args:
+        train_sizes: 训练规模。
+        train_scores: 训练得分。
+        val_scores: 验证得分。
+
+    Returns:
+        dict：{ok, diagnosis, final_gap, more_data_helps, advice}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.learning_curve_data(train_sizes, train_scores, val_scores)
+
+
+@mcp.tool()
+def ablation_summary(baseline: dict, ablations: dict, higher_is_better: bool = True) -> dict:
+    """消融实验汇总：各组件移除后相对基线的变化 + 贡献排序。
+
+    Args:
+        baseline: {指标: 基线值}。
+        ablations: {组件名: {指标: 值}}。
+        higher_is_better: 指标越大越好（默认）。
+
+    Returns:
+        dict：{ok, ranked: [{ablation, 指标: {ablation, delta, pct}}], most_important}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.ablation_summary(baseline, ablations, higher_is_better)
+
+
+@mcp.tool()
+def bootstrap_ci(data: list, stat: str = "mean", n_boot: int = 2000, conf: float = 0.95) -> dict:
+    """Bootstrap 置信区间（百分位法，可复现）。
+
+    Args:
+        data: 观测值。
+        stat: mean 或 median。
+        n_boot: 重抽样次数。
+        conf: 置信水平。
+
+    Returns:
+        dict：{ok, point, ci, boot_se, bias}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.bootstrap_ci(data, stat, n_boot, conf)
+
+
+@mcp.tool()
+def permutation_test(a: list, b: list, n_perm: int = 5000,
+                     alternative: str = "two-sided") -> dict:
+    """置换检验（非参数）：均值差 → p 值。
+
+    Args:
+        a: 组 A。
+        b: 组 B。
+        n_perm: 置换次数。
+        alternative: two-sided / greater / less。
+
+    Returns:
+        dict：{ok, observed_diff, p, significant}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.permutation_test(a, b, n_perm, alternative)
+
+
+@mcp.tool()
+def sensitivity_analysis(base_result: float, scenarios: dict, threshold_pct: float = 10) -> dict:
+    """敏感性分析：各假设变动对结果的影响 → 关键假设。
+
+    Args:
+        base_result: 基准结果。
+        scenarios: {假设名: 变动后结果}。
+        threshold_pct: 变动阈值（%），默认 10。
+
+    Returns:
+        dict：{ok, scenarios: [{assumption, change_pct, critical}], critical_assumptions, robust}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.sensitivity_analysis(base_result, scenarios, threshold_pct)
+
+
+@mcp.tool()
+def outlier_detect(values: list, method: str = "iqr", threshold: float = 1.5) -> dict:
+    """异常值检测：IQR / Z-score / 改进 Z-score（MAD）。
+
+    Args:
+        values: 数值列表。
+        method: iqr（默认）/ zscore / mad。
+        threshold: 阈值（IQR 默认 1.5，z 默认 3）。
+
+    Returns:
+        dict：{ok, outliers: [{index, value}], n_outliers, outlier_pct, advice}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.outlier_detect(values, method, threshold)
+
+
+@mcp.tool()
+def missing_data_plan(data: dict) -> dict:
+    """缺失数据处置：各列缺失模式 → 推荐处理（删除/插补/多重插补）。
+
+    Args:
+        data: {列名: [值或 None…]}。
+
+    Returns:
+        dict：{ok, columns: {列: {missing, pct}}, overall_missing_pct, recommendations}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.missing_data_plan(data)
+
+
+@mcp.tool()
+def data_normalization(data: list, method: str = "zscore") -> dict:
+    """数据标准化：z-score / min-max / robust。
+
+    Args:
+        data: 数值列表。
+        method: zscore（默认）/ minmax / robust。
+
+    Returns:
+        dict：{ok, normalized, params, advice}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.data_normalization(data, method)
+
+
+@mcp.tool()
 def research_templates() -> dict:
     """列出内置科研模板（综述/实证/方法/复现/开题/预注册），含章节骨架与引导消息。
 
