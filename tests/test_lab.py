@@ -227,7 +227,7 @@ def test_t28_tools_registered_via_stdio():
                 "abstract_check", "deadline_add", "deadline_list",
                 "arxiv_search", "zotero_local"}
     assert expected <= names, f"缺少：{expected - names}"
-    assert len(names) == 182
+    assert len(names) == 199
     assert json.loads(r1)["brief"]["corpus_size"] == 0
     assert json.loads(r2)["ok"] is True
     assert json.loads(r3)["rows"] == 3
@@ -398,7 +398,7 @@ def test_t34_tools_registered_via_stdio():
 
     names, r1, r2 = asyncio.run(_run())
     assert {"bm25_search", "citation_network", "research_gaps", "overlap_matrix"} <= names
-    assert len(names) == 182
+    assert len(names) == 199
     assert json.loads(r1)["hits"][0]["id"] == "a"
     assert json.loads(r2)["ok"] is True
 
@@ -547,3 +547,47 @@ def test_t42_core_kit():
     assert wp["missing_sections"] == ["方法", "实验"]
     cb = an.citation_balance("[1]x\n\n[2]y\n\n无引用")
     assert cb["uncited_paras"] == 1
+
+
+def test_t47_research_workbench():
+    from sciforge.workbench import analysis as an
+    # 统计
+    assert an.anova_oneway({"a": [1, 2, 3], "b": [2, 3, 4], "c": [5, 6, 7]})["F"] > 0
+    cm = an.correlation_matrix({"x": [1, 2, 3, 4], "y": [2, 4, 6, 8]})
+    assert cm["pairs"]["x~y"]["r"] == 1.0
+    es = an.effect_size_ci(2, 1, 20, 20)
+    assert es["d"] == 2.0 and "显著" in es["interpretation"]
+    assert an.sample_size_estimator(0.5)["n_per_group"] >= 60
+    mc = an.multiple_comparison_correction([0.01, 0.04, 0.03, 0.2])
+    assert mc["n_sig_adjusted"] <= mc["n_sig_raw"]
+    assert an.power_analysis(0.5, 30, 30)["power"] < 0.8
+    assert an.anova_oneway({"a": [1]})["ok"] is False
+    # 图表
+    cs = an.chart_spec({"x": [1, 2, 3], "y": [3, 1, 2]})
+    assert cs["vega_lite"]["mark"] == "bar" and cs["n_points"] == 3
+    fc = an.figure_caption_draft("生存曲线", "A 组显著优于 B", panel="3a")
+    assert "Figure 3a" in fc["caption"] and "A 组" in fc["caption"]
+    tb = an.table_to_latex_booktabs([[1, 2], [3, 4]], ["a", "b"], caption="结果")
+    assert "\\toprule" in tb["latex"] and tb["align"] == "rr"
+    # 文献计量
+    cards = [{"title": "pruning deep", "authors": "Li, W. and Zhang", "year": "2024", "venue": "N"},
+             {"title": "pruning sparse", "authors": "Li, W.", "year": "2025", "venue": "N"}]
+    bo = an.bibliometric_overview(cards)
+    assert bo["collab_rate"] == 1.0 and bo["year_span"] == "2024–2025"  # 两篇均多作者
+    kt = an.keyword_trends(cards)
+    assert kt["years"] == ["2024", "2025"]
+    co = an.coauthor_metrics([{"authors": "A, B, C", "title": "x"}])
+    assert co["n_edges"] == 3 and co["density"] == 1.0
+    # 研究人员
+    dq = an.thesis_defense_qa("剪枝", ["提升 50%"], weakness="小数据")
+    assert len(dq["questions"]) == 5 and any("小数据" in q for q in dq["questions"]["局限/未来"])
+    jp = an.research_journal_prompt([{"status": "done"}, {"status": "open"}])
+    assert jp["entries_summary"]["done"] == 1
+    ag = an.lab_meeting_agenda([{"title": "卡在数据", "type": "problem"}, {"title": "进度", "type": "progress"}])
+    assert ag["agenda"][0]["title"] == "卡在数据"  # 问题优先
+    # 实验设计
+    fd = an.factorial_design({"lr": [0.1, 0.01], "bs": [32, 64]})
+    assert fd["n_runs"] == 4 and "lr×bs" in fd["two_way_interactions"]
+    rc = an.randomization_check({"g1": ["a", "b"], "g2": ["c", "d"]},
+                                {"age": {"a": 20, "b": 22, "c": 21, "d": 23}})
+    assert "age" in rc["baseline"]

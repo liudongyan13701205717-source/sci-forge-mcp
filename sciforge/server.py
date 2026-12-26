@@ -2901,6 +2901,290 @@ def citation_balance(text: str) -> dict:
 
 
 @mcp.tool()
+def anova_oneway(groups: dict) -> dict:
+    """单因素方差分析：F 统计量、平方和、eta² 效应量。
+
+    Args:
+        groups: {组名: [数值…]}，≥2 组。
+
+    Returns:
+        dict：{ok, groups: {组: {n, mean, sd}}, F, df_between, df_within, eta_squared, effect_size}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.anova_oneway(groups)
+
+
+@mcp.tool()
+def correlation_matrix(variables: dict) -> dict:
+    """Pearson 相关矩阵：两两 r + 强弱/方向。
+
+    Args:
+        variables: {变量名: [数值…]}，各变量等长，≥2 个。
+
+    Returns:
+        dict：{ok, n, pairs: {"a~b": {r, strength, direction}}, strongest}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.correlation_matrix(variables)
+
+
+@mcp.tool()
+def effect_size_ci(mean_diff: float, sd_pooled: float, n1: int, n2: int,
+                   conf: float = 0.95) -> dict:
+    """Cohen's d 及置信区间（正态近似）。
+
+    Args:
+        mean_diff: 两 组均值差。
+        sd_pooled: 合并标准差。
+        n1: 组 1 样本量。
+        n2: 组 2 样本量。
+        conf: 置信水平，默认 0.95。
+
+    Returns:
+        dict：{ok, d, ci95, se, interpretation, magnitude}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.effect_size_ci(mean_diff, sd_pooled, n1, n2, conf=conf)
+
+
+@mcp.tool()
+def sample_size_estimator(effect_d: float = 0.5, alpha: float = 0.05,
+                          power: float = 0.8) -> dict:
+    """两独立样本 t 检验样本量估算（每组）。
+
+    Args:
+        effect_d: 预期 Cohen's d，默认 0.5（中）。
+        alpha: 显著性水平，默认 0.05。
+        power: 检验功效，默认 0.8。
+
+    Returns:
+        dict：{ok, n_per_group, total, effect_d, magnitude}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.sample_size_estimator(effect_d, alpha=alpha, power=power)
+
+
+@mcp.tool()
+def multiple_comparison_correction(p_values: list, method: str = "bh") -> dict:
+    """多重比较校正：Bonferroni 或 Benjamini-Hochberg（FDR）。
+
+    Args:
+        p_values: 原始 p 值列表。
+        method: "bonferroni" 或 "bh"，默认 bh。
+
+    Returns:
+        dict：{ok, method, results: [{raw, adjusted, sig_raw, sig_adj}], n_sig_adjusted}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.multiple_comparison_correction(p_values, method=method)
+
+
+@mcp.tool()
+def power_analysis(effect_d: float, n1: int, n2: int, alpha: float = 0.05) -> dict:
+    """事后功效分析：给定效应量与样本量，检测出该效应的概率。
+
+    Args:
+        effect_d: 观测到的 Cohen's d。
+        n1: 组 1 样本量。
+        n2: 组 2 样本量。
+        alpha: 显著性水平，默认 0.05。
+
+    Returns:
+        dict：{ok, power, adequate, verdict}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.power_analysis(effect_d, n1, n2, alpha=alpha)
+
+
+@mcp.tool()
+def chart_spec(data: dict, chart_type: str = "auto", title: str = "") -> dict:
+    """图表规格（Vega-Lite JSON）：数据 → 可渲染 spec。
+
+    Args:
+        data: {x: [...], y: [...]} 或 {x: [...], series: {名: [...]}}。
+        chart_type: auto/line/bar/point/area。
+        title: 图表标题。
+
+    Returns:
+        dict：{ok, chart_type, n_points, vega_lite}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.chart_spec(data, chart_type=chart_type, title=title)
+
+
+@mcp.tool()
+def figure_caption_draft(figure_desc: str, finding: str = "", panel: str = "") -> dict:
+    """图注起草：图内容 + 发现 → 结构化图注 + 自查清单。
+
+    Args:
+        figure_desc: 图的内容描述。
+        finding: 图显示的核心结果。
+        panel: 子图编号（如 "3a"）。
+
+    Returns:
+        dict：{ok, caption, checklist}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.figure_caption_draft(figure_desc, finding=finding, panel=panel)
+
+
+@mcp.tool()
+def table_to_latex_booktabs(rows: list, header: list = None, caption: str = "",
+                            label: str = "", note: str = "") -> dict:
+    """行数据 → LaTeX booktabs 表格（列对齐自动猜测，支持表注）。
+
+    Args:
+        rows: 二维列表。
+        header: 表头列表（可省略）。
+        caption: 表题。
+        label: LaTeX label。
+        note: 表注。
+
+    Returns:
+        dict：{ok, latex, n_rows, n_cols, align}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.table_to_latex_booktabs(rows, header=header, caption=caption,
+                                         label=label, note=note)
+
+
+@mcp.tool()
+def bibliometric_overview(cards: list) -> dict:
+    """文献计量总览：年份分布、Lotka、Bradford、合作率。
+
+    Args:
+        cards: 文献卡片列表。
+
+    Returns:
+        dict：{ok, n, years, top_authors, lotka_single_pub_ratio, top_venues, bradford_core_ratio, collab_rate}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.bibliometric_overview(cards)
+
+
+@mcp.tool()
+def keyword_trends(cards: list, top_n: int = 5) -> dict:
+    """关键词逐年趋势：每年 Top 词、新兴词、衰退词。
+
+    Args:
+        cards: 文献卡片（需覆盖 ≥2 个年份）。
+        top_n: 每年取前 N 词。
+
+    Returns:
+        dict：{ok, years, yearly_top, emerging, declining}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.keyword_trends(cards, top_n=top_n)
+
+
+@mcp.tool()
+def coauthor_metrics(cards: list) -> dict:
+    """合作网络指标：密度、平均度、连通分量、桥接作者。
+
+    Args:
+        cards: 文献卡片列表。
+
+    Returns:
+        dict：{ok, n_authors, n_edges, density, avg_degree, components, bridge_authors}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.coauthor_metrics(cards)
+
+
+@mcp.tool()
+def thesis_defense_qa(topic: str, findings: list = None, weakness: str = "") -> dict:
+    """答辩预测问题：按主题/发现/弱点生成分类问题 + 应对要点。
+
+    Args:
+        topic: 论文主题。
+        findings: 核心发现列表（可选）。
+        weakness: 已知弱点（可选，会生成针对性追问）。
+
+    Returns:
+        dict：{ok, questions: {类别: [问题…]}, tips}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.thesis_defense_qa(topic, findings, weakness)
+
+
+@mcp.tool()
+def research_journal_prompt(entries: list = None, period: str = "本周") -> dict:
+    """研究日志提示：进展/卡点/想法/下一步 反思问题 + 模板。
+
+    Args:
+        entries: 本周任务条目（可选，用于统计完成率）。
+        period: 周期描述，默认"本周"。
+
+    Returns:
+        dict：{ok, prompts, entries_summary, template}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.research_journal_prompt(entries, period)
+
+
+@mcp.tool()
+def lab_meeting_agenda(items: list, minutes: int = 60) -> dict:
+    """组会议程：条目按类型/优先级分配时间，问题优先。
+
+    Args:
+        items: [{title, type: progress|problem|discussion, priority: high?}]。
+        minutes: 总时长，默认 60。
+
+    Returns:
+        dict：{ok, agenda: [{title, type, minutes}], markdown}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.lab_meeting_agenda(items, minutes)
+
+
+@mcp.tool()
+def factorial_design(factors: dict, randomize: bool = True) -> dict:
+    """析因设计：因素×水平 → 运行清单（全因子/部分因子，含随机化顺序）。
+
+    Args:
+        factors: {因素: [水平…]}。
+        randomize: 是否随机化运行顺序。
+
+    Returns:
+        dict：{ok, design, n_runs, runs, main_effects, two_way_interactions, blocks}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.factorial_design(factors, randomize=randomize)
+
+
+@mcp.tool()
+def randomization_check(assignment: dict, baseline: dict = None) -> dict:
+    """随机化平衡检查：各组基线变量 SMD（标准化均数差）。
+
+    Args:
+        assignment: {组名: [样本id…]}。
+        baseline: {变量名: {样本id: 数值}}。
+
+    Returns:
+        dict：{ok, groups, baseline: {变量: {means, smd, balanced}}, verdict}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.randomization_check(assignment, baseline)
+
+
+@mcp.tool()
 def research_templates() -> dict:
     """列出内置科研模板（综述/实证/方法/复现/开题/预注册），含章节骨架与引导消息。
 
