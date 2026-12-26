@@ -3529,6 +3529,235 @@ def data_normalization(data: list, method: str = "zscore") -> dict:
 
 
 @mcp.tool()
+def reproducibility_checklist(study: dict) -> dict:
+    """可复现性清单（ACM/NeurIPS 风格）：逐项核对，给缺失项与优先级。
+
+    Args:
+        study: {data_statement, code_url, environment, seeds, hardware, hyperparameters, metrics_defined, statistics, compute_cost, ethics, preregistered, negative_results, involves_human}。
+
+    Returns:
+        dict：{ok, score, done, missing, verdict, priority}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.reproducibility_checklist(study)
+
+
+@mcp.tool()
+def environment_lock_summary(packages: dict) -> dict:
+    """环境锁定摘要：包版本 → 可复现风险 + requirements 文本。
+
+    Args:
+        packages: {包名: 版本 或 "any"}。
+
+    Returns:
+        dict：{ok, requirements, risks, verdict}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.environment_lock_summary(packages)
+
+
+@mcp.tool()
+def seed_strategy(n_runs: int = 3, method: str = "fixed") -> dict:
+    """随机种子策略：fixed / multi / bootstrap → 种子列表与报告模板。
+
+    Args:
+        n_runs: 运行次数（multi 时）。
+        method: fixed / multi / bootstrap。
+
+    Returns:
+        dict：{ok, method, seeds, report}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.seed_strategy(n_runs, method)
+
+
+@mcp.tool()
+def notebook_cleanup_guide(cells: list) -> dict:
+    """Notebook 整理：硬编码路径/分散导入/魔术命令/残留错误 → 清理清单。
+
+    Args:
+        cells: [{type: code|md, source, outputs?}]。
+
+    Returns:
+        dict：{ok, issues, duplicate_imports, verdict}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.notebook_cleanup_guide(cells)
+
+
+@mcp.tool()
+def ethics_checklist(study_type: str = "general", involves_human: bool = False,
+                     involves_animal: bool = False, involves_data: bool = False) -> dict:
+    """伦理清单：按研究类型生成必审项。
+
+    Args:
+        study_type: 研究类型描述。
+        involves_human: 涉及人类受试者。
+        involves_animal: 涉及动物。
+        involves_data: 涉及数据（隐私/许可）。
+
+    Returns:
+        dict：{ok, items: [{item, level}], n_required, verdict}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.ethics_checklist(study_type, involves_human, involves_animal, involves_data)
+
+
+@mcp.tool()
+def consent_form_draft(study_title: str, procedures: str, risks: str = "无已知风险",
+                       benefits: str = "无直接收益", duration: str = "约 30 分钟") -> dict:
+    """知情同意书骨架（需 IRB 审核）。
+
+    Args:
+        study_title: 研究标题。
+        procedures: 受试者要做的事。
+        risks: 风险描述。
+        benefits: 收益描述。
+        duration: 时长。
+
+    Returns:
+        dict：{ok, markdown, warning}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.consent_form_draft(study_title, procedures, risks, benefits, duration)
+
+
+@mcp.tool()
+def ai_use_disclosure(uses: list) -> dict:
+    """AI 使用披露声明（按用途生成符合期刊要求的声明）。
+
+    Args:
+        uses: 用途列表：语言润色 / 数据分析 / 代码辅助 / 图像生成 / 文献检索。
+
+    Returns:
+        dict：{ok, statement, models_to_disclose}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.ai_use_disclosure(uses)
+
+
+@mcp.tool()
+def budget_draft(items: list, total_cap: float = None, currency: str = "CNY") -> dict:
+    """经费预算草案：分项 → 汇总/占比/超支警告 + Markdown 表。
+
+    Args:
+        items: [{name, category, amount, note?}]。
+        total_cap: 总上限。
+        currency: 币种。
+
+    Returns:
+        dict：{ok, total, by_category, cap_warning, markdown}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.budget_draft(items, total_cap, currency)
+
+
+@mcp.tool()
+def grant_timeline(milestones: list, start: str = "", years: int = 3) -> dict:
+    """基金时间线：里程碑 → 按年/季度铺排。
+
+    Args:
+        milestones: [{name, month: 1-36, deliverable?}]。
+        start: 起始日期（可选）。
+        years: 项目年数。
+
+    Returns:
+        dict：{ok, milestones, by_year, markdown}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.grant_timeline(milestones, start, years)
+
+
+@mcp.tool()
+def academic_translate_check(source: str, translation: str, lang_pair: str = "zh-en") -> dict:
+    """译文核对：数字/单位保留、句子数对齐、疑似漏译。
+
+    Args:
+        source: 原文。
+        translation: 译文。
+        lang_pair: 语言对。
+
+    Returns:
+        dict：{ok, issues, repeated_terms_to_check, verdict}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.academic_translate_check(source, translation, lang_pair)
+
+
+@mcp.tool()
+def terminology_glossary(source: str, translation: str, pairs: int = 15) -> dict:
+    """从对齐文本抽术语表候选（需人工确认）。
+
+    Args:
+        source: 原文。
+        translation: 译文。
+        pairs: 候选数。
+
+    Returns:
+        dict：{ok, source_terms, translation_candidates}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.terminology_glossary(source, translation, pairs)
+
+
+@mcp.tool()
+def pseudocode_to_text(algorithm: dict) -> dict:
+    """结构化算法描述 → 可读伪代码（Markdown）。
+
+    Args:
+        algorithm: {name, inputs, outputs, steps: [str | {text, indent}]}。
+
+    Returns:
+        dict：{ok, markdown, n_steps, latex_hint}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.pseudocode_to_text(algorithm)
+
+
+@mcp.tool()
+def complexity_estimate(loop_structure: dict) -> dict:
+    """复杂度估算：嵌套循环 → 大 O。
+
+    Args:
+        loop_structure: {levels: [{size, body_cost}]}。
+
+    Returns:
+        dict：{ok, time_complexity, space_complexity}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.complexity_estimate(loop_structure)
+
+
+@mcp.tool()
+def algorithm_describe(code: str, name: str = "") -> dict:
+    """从代码抽算法要点 → 论文可用的自然语言描述骨架。
+
+    Args:
+        code: Python 代码。
+        name: 算法名（可省略）。
+
+    Returns:
+        dict：{ok, functions, n_loops, max_loop_nesting, recursive, description_skeleton}。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.algorithm_describe(code, name)
+
+
+@mcp.tool()
 def research_templates() -> dict:
     """列出内置科研模板（综述/实证/方法/复现/开题/预注册），含章节骨架与引导消息。
 

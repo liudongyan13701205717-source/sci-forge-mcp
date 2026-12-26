@@ -227,7 +227,7 @@ def test_t28_tools_registered_via_stdio():
                 "abstract_check", "deadline_add", "deadline_list",
                 "arxiv_search", "zotero_local"}
     assert expected <= names, f"缺少：{expected - names}"
-    assert len(names) == 219
+    assert len(names) == 233
     assert json.loads(r1)["brief"]["corpus_size"] == 0
     assert json.loads(r2)["ok"] is True
     assert json.loads(r3)["rows"] == 3
@@ -398,7 +398,7 @@ def test_t34_tools_registered_via_stdio():
 
     names, r1, r2 = asyncio.run(_run())
     assert {"bm25_search", "citation_network", "research_gaps", "overlap_matrix"} <= names
-    assert len(names) == 219
+    assert len(names) == 233
     assert json.loads(r1)["hits"][0]["id"] == "a"
     assert json.loads(r2)["ok"] is True
 
@@ -650,3 +650,41 @@ def test_t48_advanced_stats():
     assert md["columns"]["a"]["missing"] == 2
     nz = an.data_normalization([1, 2, 3, 4, 5], "minmax")
     assert nz["normalized"][0] == 0.0 and nz["normalized"][-1] == 1.0
+
+
+def test_t49_repro_ethics_grant():
+    from sciforge.workbench import analysis as an
+    # 可复现性
+    rc = an.reproducibility_checklist({"data_statement": 1, "code_url": 1, "seeds": [1]})
+    assert rc["ok"] and 0 <= rc["score"] <= 100 and rc["missing"]
+    el = an.environment_lock_summary({"torch": "any", "numpy": "1.26"})
+    assert el["n_packages"] == 2 and any(r["risk"] == "未锁版本" for r in el["risks"])
+    assert an.seed_strategy(3, "multi")["seeds"] == [42, 49, 56]
+    nb = an.notebook_cleanup_guide([{"type": "code", "source": "import os\nimport os", "outputs": []}])
+    assert nb["duplicate_imports"] == ["os"]
+    # 伦理
+    et = an.ethics_checklist("ml", involves_human=True)
+    assert et["n_required"] >= 5
+    cf = an.consent_form_draft("研究 X", "填写问卷")
+    assert "知情同意" in cf["markdown"] and cf["warning"]
+    ai = an.ai_use_disclosure(["语言润色", "代码辅助"])
+    assert "语言润色" in ai["statement"] and "代码" in ai["statement"]
+    assert an.ai_use_disclosure([])["ok"] is False
+    # 经费
+    bd = an.budget_draft([{"name": "设备", "category": "设备费", "amount": 30000},
+                          {"name": "劳务", "category": "劳务费", "amount": 20000}], total_cap=40000)
+    assert bd["total"] == 50000 and "超出上限" in bd["cap_warning"]
+    gt = an.grant_timeline([{"name": "开题", "month": 3}, {"name": "中期", "month": 18}])
+    assert gt["by_year"] == {"Year 1": ["开题"], "Year 2": ["中期"]}
+    # 翻译
+    tc = an.academic_translate_check("We tested 50 mg over 3 days.", "我们测试了 3 天。")
+    assert tc["issues"][0]["type"] == "数字缺失"
+    gl = an.terminology_glossary("pruning transformers pruning", "剪枝 变压器 剪枝")
+    assert "pruning" in gl["source_terms"]
+    # 代码
+    pc = an.pseudocode_to_text({"name": "X", "steps": ["init", {"text": "loop", "indent": 1}]})
+    assert pc["n_steps"] == 2 and "  2. loop" in pc["markdown"]
+    cx = an.complexity_estimate({"levels": [{"size": "N"}, {"size": "log n"}]})
+    assert cx["time_complexity"] == "O(N*log n)"
+    ad = an.algorithm_describe("def f(x):\n    for i in x:\n        for j in x:\n            return i")
+    assert ad["max_loop_nesting"] == 3 and ad["returns"] == ["i"]  # def 内缩进 1 层 + 两层循环
