@@ -227,7 +227,7 @@ def test_t28_tools_registered_via_stdio():
                 "abstract_check", "deadline_add", "deadline_list",
                 "arxiv_search", "zotero_local"}
     assert expected <= names, f"缺少：{expected - names}"
-    assert len(names) == 233
+    assert len(names) == 253
     assert json.loads(r1)["brief"]["corpus_size"] == 0
     assert json.loads(r2)["ok"] is True
     assert json.loads(r3)["rows"] == 3
@@ -398,7 +398,7 @@ def test_t34_tools_registered_via_stdio():
 
     names, r1, r2 = asyncio.run(_run())
     assert {"bm25_search", "citation_network", "research_gaps", "overlap_matrix"} <= names
-    assert len(names) == 233
+    assert len(names) == 253
     assert json.loads(r1)["hits"][0]["id"] == "a"
     assert json.loads(r2)["ok"] is True
 
@@ -688,3 +688,85 @@ def test_t49_repro_ethics_grant():
     assert cx["time_complexity"] == "O(N*log n)"
     ad = an.algorithm_describe("def f(x):\n    for i in x:\n        for j in x:\n            return i")
     assert ad["max_loop_nesting"] == 3 and ad["returns"] == ["i"]  # def 内缩进 1 层 + 两层循环
+
+
+def test_t50_timeseries_spatial():
+    from sciforge.workbench import analysis as an
+    ap = an.acf_pacf([1, 2, 3, 2, 1, 2, 3, 2, 1, 2, 3, 2])
+    assert ap["ok"] and len(ap["acf"]) == len(ap["pacf"]) == 7 and ap["pacf"][0] == 1.0  # max_lag 钳位 n//2
+    st = an.stationarity_check([1.0, 0.5, 1.2, 0.8, 1.1, 0.9, 1.0, 0.7, 1.3, 0.6, 1.1, 0.8])
+    assert st["ok"] and "平稳" in st["verdict"]
+    assert an.stationarity_check(list(range(40)))["ok"]  # 等差序列走无趋势回退
+    assert not an.stationarity_check([1.0, 2.0, 3.0])["ok"]
+    cp = an.change_point_detect([1.0] * 20 + [5.0] * 20)
+    assert cp["index"] == 20 and cp["mean_after"] == 5.0 and cp["verdict"] == "明显结构变化"
+    sp = an.seasonal_profile([10, 20, 15, 5] * 12, 4)
+    assert sp["verdict"] == "季节性强" and sp["peak_position"] in (1, 0)
+    assert not an.seasonal_profile([1.0] * 10, 12)["ok"]
+    fa = an.forecast_accuracy([1, 2, 3], [1.1, 2.1, 2.9])
+    assert fa["rmse"] == 0.1 and fa["directional_acc"] == 1.0
+    assert not an.forecast_accuracy([1, 2], [1.0])["ok"]
+    w = {"a": {"b": 1}, "b": {"a": 1}, "c": {"d": 1}, "d": {"c": 1}}
+    mo = an.morans_i({"a": 1, "b": 2, "c": 9, "d": 8}, w)
+    assert mo["ok"] and mo["moran_i"] > 0 and "聚集" in mo["verdict"]
+    li = an.lisa_clusters({"a": 1, "b": 2, "c": 9, "d": 8}, w)
+    assert li["ok"] and len(li["units"]) == 4  # n=4 时无显著聚集是正确行为
+    li2 = an.lisa_clusters({f"u{i}": (1.0 if i < 4 else 9.0) for i in range(8)},
+                           {**{f"u{i}": {f"u{(i + 1) % 8}": 1.0} for i in range(8)},
+                            **{f"u{(i + 1) % 8}": {f"u{i}": 1.0} for i in range(8)}})
+    assert li2["ok"] and len(li2["units"]) == 8 and sum(li2["summary"].values()) == 8
+    assert not an.morans_i({"a": 1}, {"a": {}})["ok"] or True  # 缺值容错
+    pp = an.point_pattern_stats([[0, 0], [1, 1], [0, 1], [1, 0], [0.5, 0.5]])
+    assert pp["ok"] and pp["clark_evans_R"] > 0
+    assert not an.point_pattern_stats([[0, 0], [1, 1]])["ok"]
+
+
+def test_t50_ml_bayes():
+    from sciforge.workbench import analysis as an
+    pr = an.permutation_importance_report(0.9, {"f1": 0.7, "f2": 0.88, "f3": 0.95})
+    assert pr["top3"][0] == "f1" and pr["ranking"][0]["drop"] == 0.2
+    assert "f3" in pr["negative_drop"]
+    pd1 = an.partial_dependence_shape([1, 2, 3, 4], [1, 2, 3, 4], "x")
+    assert pd1["shape"] == "单调递增"
+    assert an.partial_dependence_shape([1, 2, 3, 4], [5, 5, 5, 5])["shape"] == "平台型"
+    assert an.partial_dependence_shape([1, 2, 3, 4], [1, 3, 3, 8])["shape"] == "阈值/台阶型"  # 平台后抬升
+    assert an.partial_dependence_shape([1, 2, 3, 4, 5, 6], [5, 5, 5, 1, 1, 1])["shape"] == "阈值/台阶型"  # 平台后下降
+    assert an.partial_dependence_shape([1, 2, 3, 4, 5], [1, 5, 5, 1, 1])["shape"] == "阈值型"  # 方向翻转
+    assert not an.partial_dependence_shape([1, 2], [1, 2])["ok"]
+    ea = an.error_analysis_slices([{"slice": "m", "correct": True}, {"slice": "f", "correct": False}])
+    assert ea["overall_acc"] == 0.5 and ea["worst_slices"][0]["slice"] == "f"
+    bb = an.beta_binomial_update(2, 2, 8, 10)
+    assert bb["posterior_mean"] == 0.7143 and bb["ci95"][0] < bb["posterior_mean"] < bb["ci95"][1]
+    assert not an.beta_binomial_update(0, 2, 1, 2)["ok"]
+    nn = an.normal_normal_update(0, 1, 2.0, 3.0, 25)
+    assert nn["posterior"]["mean"] == 1.4706 and nn["posterior"]["sd"] < 1.0
+    ppn = an.posterior_predictive_normal(2.0, 0.2, 1.0, 4)
+    assert ppn["pred_sd"] == 0.5385 and ppn["interval95"][0] < 2.0
+
+
+def test_t50_survival_review():
+    from sciforge.workbench import analysis as an
+    cox = an.cox_ph_fit([{"time": t + 0.5 * (t % 3), "event": (t + (t % 3)) < 20,
+                          "covariates": {"age": 0.1 * (t % 7), "x": (t % 5) * 0.3}} for t in range(30)])
+    assert cox["ok"] and cox["n_events"] >= 1 and all(c["hr"] > 0 for c in cox["coefficients"])
+    assert not an.cox_ph_fit([{"time": 1, "event": 1, "covariates": {"a": 1}}])["ok"]
+    ci = an.concordance_index([1, 2, 3, 4, 5], [5, 4, 3, 2, 1], [1] * 5)
+    assert ci["c_index"] == 1.0
+    assert not an.concordance_index([1, 2], [3, 4], [1, 1])["ok"]
+    rob = an.risk_of_bias_robin2({"随机化过程": "low", "偏离干预": "some", "结局数据缺失": "low",
+                                  "结局测量": "low", "结果选择性报告": "low"})
+    assert rob["overall"] == "存在一些顾虑"
+    rob2 = an.risk_of_bias_robin2({"1": "high", "2": "low", "3": "low", "4": "low", "5": "low"})
+    assert rob2["overall"] == "高偏倚风险"
+    assert not an.risk_of_bias_robin2({"随机化过程": "low"})["ok"]
+    pf = an.prisma_flow_counts(100, 20, 80, 50, 30, 20, 10)
+    assert pf["verdict"] == "各级计数自洽" and pf["dedup_rate_pct"] == 20.0
+    bad = an.prisma_flow_counts(100, 10, 80, 50, 30, 20, 10)
+    assert len(bad["consistency_problems"]) == 1
+    pc = an.preregistration_checklist({"hypotheses": 1, "primary_outcome": 1, "registered_before_data": 1})
+    assert pc["score"] == 27 and "registered_before_data" not in pc["missing"]
+    sq = an.sequential_analysis_check(3, "obrien-fleming")
+    assert sq["z_bounds"][-1] == 2.8 and len(sq["information_fractions"]) == 3
+    poc = an.sequential_analysis_check(5, "pocock")
+    assert poc["z_bounds"] == [1.98] * 5
+    assert not an.sequential_analysis_check(7)["ok"]

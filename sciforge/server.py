@@ -3758,6 +3758,317 @@ def algorithm_describe(code: str, name: str = "") -> dict:
 
 
 @mcp.tool()
+def acf_pacf(data: list, max_lag: int = 12) -> dict:
+    """ACF + PACF（Durbin-Levinson）：AR/MA 定阶辅助。
+
+    Args:
+        data: list: 时间序列数值列表
+        max_lag: int = 12: 最大滞后
+    Returns:
+        dict：见实现。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.acf_pacf(data, max_lag)
+
+
+@mcp.tool()
+def stationarity_check(data: list) -> dict:
+    """平稳性检验（ADF 简化版）：t 统计量 + 平稳/非平稳结论与差分建议。
+
+    Args:
+        data: list: 时间序列数值列表
+    Returns:
+        dict：见实现。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.stationarity_check(data)
+
+
+@mcp.tool()
+def change_point_detect(data: list, min_seg: int = 5) -> dict:
+    """变点检测（均值二元分割）：分割点、两侧均值、显著性。
+
+    Args:
+        data: list: 时间序列数值列表
+        min_seg: int = 5: 最小段长
+    Returns:
+        dict：见实现。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.change_point_detect(data, min_seg)
+
+
+@mcp.tool()
+def seasonal_profile(data: list, period: int = 12) -> dict:
+    """季节性剖析：季节指数、峰谷位置、季节强度。
+
+    Args:
+        data: list: 时间序列数值列表
+        period: int = 12: 周期长度
+    Returns:
+        dict：见实现。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.seasonal_profile(data, period)
+
+
+@mcp.tool()
+def forecast_accuracy(actual: list, forecast: list) -> dict:
+    """预测精度：MAE/RMSE/MAPE/sMAPE + 方向命中率。
+
+    Args:
+        actual: list: 真实值
+        forecast: list: 预测值（等长）
+    Returns:
+        dict：见实现。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.forecast_accuracy(actual, forecast)
+
+
+@mcp.tool()
+def morans_i(values: dict, weights: dict) -> dict:
+    """全局 Moran's I：空间自相关（z 分数与聚集/分散判定）。
+
+    Args:
+        values: dict: {id: 数值}
+        weights: dict: {id: {邻居id: 权重}}
+    Returns:
+        dict：见实现。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.morans_i(values, weights)
+
+
+@mcp.tool()
+def lisa_clusters(values: dict, weights: dict) -> dict:
+    """局部 Moran（LISA）：热点/冷点/异点分类与近似 p 值。
+
+    Args:
+        values: dict: {id: 数值}
+        weights: dict: {id: {邻居id: 权重}}
+    Returns:
+        dict：见实现。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.lisa_clusters(values, weights)
+
+
+@mcp.tool()
+def point_pattern_stats(points: list, study_area: float = None) -> dict:
+    """点格局：最近邻指数（Clark-Evans R）判定聚集/均匀/随机。
+
+    Args:
+        points: list: [(x, y), ...]
+        study_area: float = None: 研究区面积（缺省用外接矩形）
+    Returns:
+        dict：见实现。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.point_pattern_stats(points, study_area)
+
+
+@mcp.tool()
+def permutation_importance_report(baseline_score: float, perturbed: dict) -> dict:
+    """置换重要性汇总：Δ 分数排名与归一化贡献。
+
+    Args:
+        baseline_score: float: 基线分数
+        perturbed: dict: {特征名: 置换后分数}
+    Returns:
+        dict：见实现。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.permutation_importance_report(baseline_score, perturbed)
+
+
+@mcp.tool()
+def partial_dependence_shape(grid: list, predictions: list, feature: str = "") -> dict:
+    """部分依赖曲线形态：单调/平台/阈值/U 型 + 解释句。
+
+    Args:
+        grid: list: 特征网格
+        predictions: list: 对应预测（等长）
+        feature: str = "": 特征名
+    Returns:
+        dict：见实现。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.partial_dependence_shape(grid, predictions, feature)
+
+
+@mcp.tool()
+def error_analysis_slices(examples: list) -> dict:
+    """分片错误分析：各 slice 准确率、最差分片、公平性提示。
+
+    Args:
+        examples: list: [{slice, correct: bool}]
+    Returns:
+        dict：见实现。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.error_analysis_slices(examples)
+
+
+@mcp.tool()
+def beta_binomial_update(prior_alpha: float, prior_beta: float, successes: int, trials: int) -> dict:
+    """Beta-二项共轭更新：后验、均值、95% 可信区间。
+
+    Args:
+        prior_alpha: float: 先验 α
+        prior_beta: float: 先验 β
+        successes: int: 成功数
+        trials: int: 试验数
+    Returns:
+        dict：见实现。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.beta_binomial_update(prior_alpha, prior_beta, successes, trials)
+
+
+@mcp.tool()
+def normal_normal_update(prior_mean: float, prior_sd: float, data_mean: float, data_sd: float, n: int) -> dict:
+    """正态-正态共轭更新：闭式后验均值/sd/95% CI。
+
+    Args:
+        prior_mean: float: 先验均值
+        prior_sd: float: 先验 sd
+        data_mean: float: 样本均值
+        data_sd: float: 样本 sd
+        n: int: 样本量
+    Returns:
+        dict：见实现。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.normal_normal_update(prior_mean, prior_sd, data_mean, data_sd, n)
+
+
+@mcp.tool()
+def posterior_predictive_normal(post_mean: float, post_sd: float, sigma: float, n_future: int = 1) -> dict:
+    """后验预测分布：新数据均值/区间（参数不确定+噪声）。
+
+    Args:
+        post_mean: float: 后验均值
+        post_sd: float: 后验 sd
+        sigma: float: 残差 sd
+        n_future: int = 1: 未来数据点数
+    Returns:
+        dict：见实现。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.posterior_predictive_normal(post_mean, post_sd, sigma, n_future)
+
+
+@mcp.tool()
+def cox_ph_fit(data: list, max_iter: int = 50) -> dict:
+    """Cox 比例风险（Breslow + Newton）：HR、se、z、p、95% CI。
+
+    Args:
+        data: list: [{time, event: 0|1, covariates: {名: 值}}]
+        max_iter: int = 50: 最大迭代
+    Returns:
+        dict：见实现。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.cox_ph_fit(data, max_iter)
+
+
+@mcp.tool()
+def concordance_index(risk_scores: list, times: list, events: list) -> dict:
+    """Harrell's C-index：风险分与生存时间一致性。
+
+    Args:
+        risk_scores: list: 风险分数
+        times: list: 生存时间
+        events: list: 事件指示（bool）
+    Returns:
+        dict：见实现。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.concordance_index(risk_scores, times, events)
+
+
+@mcp.tool()
+def risk_of_bias_robin2(domains: dict, overall_override: str = "") -> dict:
+    """RoB 2 偏倚风险：五域判定 → 总体判定。
+
+    Args:
+        domains: dict: {域名: low|some|high}（五域）
+        overall_override: str = "": 人工复核覆盖
+    Returns:
+        dict：见实现。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.risk_of_bias_robin2(domains, overall_override)
+
+
+@mcp.tool()
+def prisma_flow_counts(records_identified: int, duplicates_removed: int, screened: int, excluded_at_screen: int, fulltext_assessed: int, excluded_at_fulltext: int, studies_included: int) -> dict:
+    """PRISMA 2020 流程计数：逐级核对 + 去重率/产出率。
+
+    Args:
+        records_identified: int: 初检记录数
+        duplicates_removed: int: 去重移除数
+        screened: int: 进入筛选数
+        excluded_at_screen: int: 筛选排除数
+        fulltext_assessed: int: 全文评估数
+        excluded_at_fulltext: int: 全文排除数
+        studies_included: int: 纳入研究数
+    Returns:
+        dict：见实现。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.prisma_flow_counts(records_identified, duplicates_removed, screened, excluded_at_screen, fulltext_assessed, excluded_at_fulltext, studies_included)
+
+
+@mcp.tool()
+def preregistration_checklist(registration: dict) -> dict:
+    """预注册完整性清单（OSF 风格）：逐项核对与缺失项。
+
+    Args:
+        registration: dict: {hypotheses, primary_outcome, sample_size, power_analysis, analysis_plan, registered_before_data, ...}
+    Returns:
+        dict：见实现。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.preregistration_checklist(registration)
+
+
+@mcp.tool()
+def sequential_analysis_check(n_looks: int, spending: str = "obrien-fleming") -> dict:
+    """成组序贯设计：期中次数 → 各次 Z 边界（Pocock/OBF）。
+
+    Args:
+        n_looks: int: 分析次数（1-5）
+        spending: str = "obrien-fleming": alpha 消耗函数
+    Returns:
+        dict：见实现。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.sequential_analysis_check(n_looks, spending)
+
+
+@mcp.tool()
 def research_templates() -> dict:
     """列出内置科研模板（综述/实证/方法/复现/开题/预注册），含章节骨架与引导消息。
 
