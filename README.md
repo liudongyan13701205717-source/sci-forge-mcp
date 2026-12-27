@@ -4,11 +4,11 @@
 
 **一条 MCP，从「构思」到「论文交付」的全流程科研工作台**
 
-> 🖥️ **想体验图形界面？** 同一套内核的独立桌面应用在此 → **[sciforge-desktop](https://github.com/liudongyan13701205717-source/sciforge-desktop/releases)**（下载安装包即用，无需 Python/MCP）
+> 🖥️ **想体验图形界面？** 同一套内核的独立桌面应用在此 → **[sciforge-opencode](https://github.com/liudongyan13701205717-source/sciforge-opencode)**（OpenCode 预配包：253 工具 + Skill + 插件 + Windows 安装包）
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](./pyproject.toml)
-[![MCP Tools](https://img.shields.io/badge/MCP%20tools-131-green.svg)](./docs/mcp-tools.md)
+[![MCP Tools](https://img.shields.io/badge/MCP%20tools-253-green.svg)](./docs/mcp-tools.md)
 [![Disciplines](https://img.shields.io/badge/disciplines-1538-green.svg)](./docs/disciplines.md)
 [![Connectors](https://img.shields.io/badge/connectors-46-green.svg)](./docs/connectors.md)
 
@@ -49,7 +49,7 @@
 
 - [快速开始](#快速开始)
 - [架构](#架构)
-- [MCP 工具清单](#mcp-工具清单131-个)
+- [MCP 工具清单](#mcp-工具清单253-个)
 - [学科覆盖概览](#学科覆盖概览1538-门)
 - [科学数据连接器](#科学数据连接器46-个)
 - [与桌面版的关系](#与桌面版的关系双仓)
@@ -141,7 +141,7 @@ export_document("demo", "pdf")        # 产出 .sci-forge/projects/demo/doc.pdf
                         ┌───────────────────▼─────────────────────┐
                         │  sciforge/server.py                      │
                         │  FastMCP("sci-forge")                    │
-                        │  131 @mcp.tool + 2 @mcp.resource        │
+                        │  253 @mcp.tool + 2 @mcp.resource        │
                         └──┬───┬───┬───┬───┬───┬───┬───┬───┬───┬───┘
        ┌────────────────────┘   │   │   │   │   │   │   │   │   └──────────────┐
        ▼                        ▼   │   │   │   │   │   │   ▼                  ▼
@@ -202,9 +202,9 @@ MODEL=...
 
 ---
 
-## MCP 工具清单（131 个）
+## MCP 工具清单（253 个）
 
-> 静态 `@mcp.tool()` 装饰器计数 131，运行时 `mcp.list_tools()` 计数 131，两者一致。另有 2 个 resource：静态 `science://databases` 与参数化模板 `science://databases/{domain}`。
+> 静态 `@mcp.tool()` 装饰器计数 253，运行时 `mcp.list_tools()` 计数 253，两者一致。另有 2 个 resource：静态 `science://databases` 与参数化模板 `science://databases/{domain}`。
 > 逐个工具的参数签名与行为细节见 [docs/mcp-tools.md](./docs/mcp-tools.md)。
 
 ### 复现线（2）
@@ -460,23 +460,23 @@ list_by_database("PubMed")         # 优先 PubMed 的学科
 
 ## 与桌面版的关系
 
-本仓库 `sci-forge` 是 **MCP 服务器形态**（给 AI 客户端用）。同一套科研内核另有**独立的桌面应用形态** [`sciforge-desktop`](https://github.com/liudongyan13701205717-source/sciforge-desktop)（给人类研究者用的图形界面）。
+本仓库 `sci-forge` 是 **MCP 服务器形态**（给 AI 客户端用）。同一套科研内核另有**独立的桌面应用形态** [`sciforge-opencode`](https://github.com/liudongyan13701205717-source/sciforge-opencode)（OpenCode 预配包：安装后官方 OpenCode 即获得本仓全部能力）。
 
-| 维度 | `sci-forge`（本仓，MCP 版） | `sciforge-desktop`（桌面版） |
+| 维度 | `sci-forge`（本仓，MCP 版） | `sciforge-opencode`（OpenCode 预配包） |
 | --- | --- | --- |
 | 使用者 | AI agent / LLM 客户端（Claude、Cursor 等） | 人类研究者 |
 | 安装 | `pip install -e .` + MCP 客户端配置 | 下载 Release 安装包（exe/dmg），开箱即用 |
-| 内核 | 本仓 `sciforge` 包（131 工具） | 内核以源码投影内置于桌面应用（127 工具 + 9 个 agent 基建） |
+| 内核 | 本仓 `sciforge` 包（253 工具） | 内核经 `scripts/sync_core.py` 单向同步到 `core/`（253 工具 + 桌面专有 20） |
 
 **两者互相独立、互不依赖**：桌面版不通过 MCP 协议调用本仓，也不要求安装本仓；只是共享同一套工具语义与设计。按使用场景二选一或并用。
 
-> 给 AI 客户端接入本仓的完整提示词见 [packaging/MCP_INSTALL_PROMPT.md](https://github.com/liudongyan13701205717-source/sciforge-desktop/blob/main/packaging/MCP_INSTALL_PROMPT.md)（复制给 AI 即可自动完成配置）。
+> 给 AI 客户端接入本仓的完整提示词见 [packaging/MCP_INSTALL_PROMPT.md](https://github.com/liudongyan13701205717-source/sciforge-opencode/blob/main/packaging/MCP_INSTALL_PROMPT.md)（复制给 AI 即可自动完成配置）。
 
 --- | --- | --- |
 | 定位 | 核心库 + MCP stdio server | 桌面 GUI 客户端 + 本地 agent 工具 |
-| 提供能力 | 131 个 MCP 工具、1538 门学科、46 个连接器 | 136 个内置工具、会话存储、图形 Agent |
+| 提供能力 | 253 个 MCP 工具、1538 门学科、46 个连接器 | 8 免 key MCP + 13 Skill + 10 命令 + 2 插件 + Windows 安装包 |
 | Python 依赖 | `mcp>=1.29.0` | `PySide6>=6.6` |
-| 命令 | `sci-forge` | `sciforge-desktop` |
+| 命令 | `sci-forge` | `sciforge-opencode` |
 | 通信方式 | 被调用方（stdio server） | 调用方（JSON-RPC 2.0 over stdio） |
 
 ### 协作约定：共享核心，默认一起改
@@ -485,7 +485,7 @@ list_by_database("PubMed")         # 优先 PubMed 的学科
 - **默认一起改。** 凡是会改变工具签名、工具语义、返回结构、学科字段或存储布局的改动，**默认同时在两个仓库落地**，以免两侧漂移。
 - **单仓改动的例外。** 仅 UI 层、GUI 交互、打包与平台相关的改动可以只在一侧进行；这类 PR 需在描述中注明「不影响 MCP 契约」。
 
-> 观测记录（盘点日期 2026-09-26）：截至该日期两仓尚未建立代码级同步机制 —— `sciforge-desktop` 的 `pyproject.toml` 未声明对 `sci-forge` 的依赖，其 `core/` 目录为空占位，核心一致性目前靠约定而非机制保证。建立该同步机制属于后续工作项。
+> 同步机制（2026-12 更新）：源仓 → 桌面仓经 `scripts/sync_core.py` 单向投影，CI 的 core-consistency 工作流逐字节校验，杜绝两份副本漂移。
 
 ---
 
@@ -497,7 +497,7 @@ list_by_database("PubMed")         # 优先 PubMed 的学科
 
 - 1538 门学科 registry（Discipline v2 字段体系）
 - 46 个科学数据库连接器 / 7 领域
-- 131 个 MCP 工具 + 2 个 MCP 资源
+- 253 个 MCP 工具 + 2 个 MCP 资源
 - 复现 / 写作 / 研究 / 评审核验 / 交付 / 科学数据 六条线闭环
 - 268 个 pytest 用例（v2 回归基线）
 - 免 key 可用的核心链路 + 可选 LLM 增强

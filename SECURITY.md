@@ -14,7 +14,7 @@
 2. 选择 **Advisories** → **Report a vulnerability**；
 3. 填写表单。
 
-入口：<https://github.com/liudongyan13701205717-source/sci-forge/security/advisories/new>
+入口：<https://github.com/liudongyan13701205717-source/sci-forge-mcp/security/advisories/new>
 
 该通道会创建一个**只有你与维护者可见的私密 advisory**，在修复发布前不会公开。
 

@@ -4,11 +4,11 @@
 
 **One MCP, the entire research pipeline from "an idea" to "a submitted paper"**
 
-> 🖥️ **Want a graphical interface?** The same core ships as an independent desktop app → **[sciforge-desktop](https://github.com/liudongyan13701205717-source/sciforge-desktop/releases)** (installer, no Python/MCP needed)
+> 🖥️ **Want a graphical interface?** The same core ships as an independent desktop app → **[sciforge-opencode](https://github.com/liudongyan13701205717-source/sciforge-opencode/releases)** (installer, no Python/MCP needed)
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](./pyproject.toml)
-[![MCP Tools](https://img.shields.io/badge/MCP%20tools-131-green.svg)](./docs/mcp-tools.md)
+[![MCP Tools](https://img.shields.io/badge/MCP%20tools-253-green.svg)](./docs/mcp-tools.md)
 [![Disciplines](https://img.shields.io/badge/disciplines-1538-green.svg)](./docs/disciplines.md)
 [![Connectors](https://img.shields.io/badge/connectors-46-green.svg)](./docs/connectors.md)
 
@@ -49,7 +49,7 @@ It is not a chatbot and not a prompt template — it is a resident process: **pa
 
 - [Quickstart](#quickstart)
 - [Architecture](#architecture)
-- [MCP tool catalogue](#mcp-tool-catalogue-131-tools)
+- [MCP tool catalogue](#mcp-tool-catalogue-253-tools)
 - [Discipline coverage](#discipline-coverage-1538-disciplines)
 - [Scientific data connectors](#scientific-data-connectors-46-connectors)
 - [Relationship to the desktop edition](#relationship-to-the-desktop-edition-two-repositories)
@@ -141,7 +141,7 @@ A fuller end-to-end walkthrough lives in [docs/quickstart.md](./docs/quickstart.
                         ┌───────────────────▼─────────────────────┐
                         │  sciforge/server.py                      │
                         │  FastMCP("sci-forge")                    │
-                        │  131 @mcp.tool + 2 @mcp.resource        │
+                        │  253 @mcp.tool + 2 @mcp.resource        │
                         └──┬───┬───┬───┬───┬───┬───┬───┬───┬───┬───┘
        ┌────────────────────┘   │   │   │   │   │   │   │   │   └──────────────┐
        ▼                        ▼   │   │   │   │   │   │   ▼                  ▼
@@ -203,9 +203,9 @@ With nothing configured, tools such as `ideate_paper` / `write_section` / `peer_
 
 ---
 
-## MCP tool catalogue (131 tools)
+## MCP tool catalogue (253 tools)
 
-> The static `@mcp.tool()` decorator count is 131 and the runtime `mcp.list_tools()` count is also 131 — they agree. There are additionally 2 resources: the static `science://databases` and the parameterised template `science://databases/{domain}`.
+> The static `@mcp.tool()` decorator count is 253 and the runtime `mcp.list_tools()` count is also 253 — they agree. There are additionally 2 resources: the static `science://databases` and the parameterised template `science://databases/{domain}`.
 > Per-tool parameter signatures and behavioural details live in [docs/mcp-tools.md](./docs/mcp-tools.md).
 
 ### Reproduce line (2)
@@ -461,14 +461,14 @@ Per-connector endpoints, returned fields and known gaps live in [docs/connectors
 
 ## Relationship to the desktop edition (two repositories)
 
-This repository, `sci-forge`, is the **MCP edition** (core library + server). It forms a two-repository pair with the sibling **desktop edition** `sciforge-desktop` (a PySide6 client).
+This repository, `sci-forge`, is the **MCP edition** (core library + server). It forms a two-repository pair with the sibling **desktop edition** `sciforge-opencode` (a PySide6 client).
 
-| Dimension | `sci-forge` (this repo, MCP edition) | `sciforge-desktop` (desktop edition) |
+| Dimension | `sci-forge` (this repo, MCP edition) | `sciforge-opencode` (desktop edition) |
 | --- | --- | --- |
 | Role | Core library + MCP stdio server | Desktop GUI client + local agent tools |
-| Provides | 131 MCP tools, 1538 disciplines, 46 connectors | 136 built-in tools, session storage, graphical agent |
+| Provides | 253 MCP tools, 1538 disciplines, 46 connectors | 136 built-in tools, session storage, graphical agent |
 | Python dependency | `mcp>=1.29.0` | `PySide6>=6.6` |
-| Command | `sci-forge` | `sciforge-desktop` |
+| Command | `sci-forge` | `sciforge-opencode` |
 | Communication role | The callee (stdio server) | The caller (JSON-RPC 2.0 over stdio) |
 
 ### Collaboration rule: shared core, changed together by default
@@ -477,7 +477,7 @@ This repository, `sci-forge`, is the **MCP edition** (core library + server). It
 - **Changed together by default.** Any change that alters a tool signature, tool semantics, a return structure, a discipline field, or the storage layout is **expected to land in both repositories in the same change**, so the two sides cannot drift apart.
 - **Exceptions for single-repository changes.** Changes confined to the UI layer, GUI interaction, packaging, or platform concerns may land on one side only; such a PR must state in its description that it "does not affect the MCP contract".
 
-> Observation (inventory date 2026-09-26): as of that date the two repositories had no code-level synchronisation mechanism — `sciforge-desktop`'s `pyproject.toml` does not declare a dependency on `sci-forge`, and its `core/` directory is an empty placeholder, so core consistency currently rests on convention rather than mechanism. Establishing that mechanism is a follow-up work item.
+> Observation (inventory date 2026-09-26): as of that date the two repositories had no code-level synchronisation mechanism — `sciforge-opencode`'s `pyproject.toml` does not declare a dependency on `sci-forge`, and its `core/` directory is an empty placeholder, so core consistency currently rests on convention rather than mechanism. Establishing that mechanism is a follow-up work item.
 
 ---
 
@@ -489,7 +489,7 @@ The following are **planned directions**; they are not scheduled and carry no co
 
 - A registry of 1538 disciplines (the Discipline v2 field system)
 - 46 scientific database connectors across 7 domains
-- 131 MCP tools + 2 MCP resources
+- 253 MCP tools + 2 MCP resources
 - Closed loops along six lines: reproduce / write / research / review-and-verify / deliver / scientific data
 - 268 pytest cases (the v2 regression baseline)
 - Key-free core paths with optional LLM enhancement

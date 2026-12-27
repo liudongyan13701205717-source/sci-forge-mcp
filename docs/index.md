@@ -93,7 +93,7 @@ sci-forge 的 75 个工具按职责分成十条线。完整参数见 [MCP 工具
 
 ## 与桌面版的关系
 
-本仓库是 **MCP 版**（核心库 + server），与并列的 `sciforge-desktop`（PySide6 客户端）构成双仓。
+本仓库是 **MCP 版**（核心库 + server），与并列的 `sciforge-opencode`（PySide6 客户端）构成双仓。
 
 **MCP 版与桌面版共享核心、默认一起改。** 凡涉及工具签名、工具语义、返回结构、学科字段或存储布局的改动，默认需在两个仓库一起落地。详见 [README.md · 与桌面版的关系](../README.md#与桌面版的关系双仓) 与 [CONTRIBUTING.md · 双仓同步约定](../CONTRIBUTING.md#双仓同步约定)。
 

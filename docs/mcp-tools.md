@@ -87,7 +87,7 @@
 | 81 | `grep` | 通用能力 | 递归搜索文件内容，正则或字面量（OpenCode grep 语义）。 | pattern, path, include, literal, case_sensitive, context |
 | 82 | `web_fetch` | 通用能力 | 抓取 http(s) URL，返回 Markdown/纯文本/HTML（OpenCode webfetch 语义）。 | url, timeout, format |
 | 83 | `web_search` | 通用能力 | 通用网页搜索（OpenCode websearch 语义；DuckDuckGo 免 key 兜底）。 | query, limit |
-| 84 | `skill_list` | 研究工作台 | 列出已安装 Skill（~/.sciforge-desktop/skills/；桌面 skill_install 安装）。 | - |
+| 84 | `skill_list` | 研究工作台 | 列出已安装 Skill（~/.sciforge-opencode/skills/；桌面 skill_install 安装）。 | - |
 | 85 | `skill_read` | 研究工作台 | 读取已安装 Skill 的 SKILL.md 全文（含 frontmatter），供按需加载流程。 | name |
 | 86 | `bibtex_import` | 研究工作台 | 解析 BibTeX 文本（Zotero/文献管理器导出的 .bib）→ 文献卡片列表。 | bibtex_text |
 | 87 | `review_align` | 研究工作台 | 审稿意见与原文逐句对照：每条意见 → 最相关原句 + 行号 + 重合度。 | text, comments |
@@ -121,7 +121,7 @@
 | 115 | `report_export` | 交付与冲刺 | 把 Markdown 报告落盘为 .md / .html（html 带样式，双击即看）。 | markdown, filename, fmt |
 | 116 | `md_to_latex` | 交付与冲刺 | Markdown 报告 → LaTeX 全文（article 骨架：节/列表/强调，UTF8 中文）。 | markdown, title |
 | 117 | `perf_stats` | 交付与冲刺 | 工具调用性能档案（各工具次数/平均耗时/最大耗时/错误数；桌面端自动记录）。 | - |
-| 118 | `papers_list` | 交付与冲刺 | 列出已下载的 arXiv PDF（~/.sciforge-desktop/papers/，供 parse/reproduce 选取）。 | - |
+| 118 | `papers_list` | 交付与冲刺 | 列出已下载的 arXiv PDF（~/.sciforge-opencode/papers/，供 parse/reproduce 选取）。 | - |
 | 119 | `bm25_search` | 文献智能 | BM25 文献语义检索（词频饱和+长度归一，强于子串匹配）。 | query, documents, limit |
 | 120 | `citation_network` | 文献智能 | 引用网络：卡片间共享作者/标题词重合 → 边；按连接度排核心文献。 | cards |
 | 121 | `research_gaps` | 文献智能 | 多维度缺口分析：年份断层/关键词盲区/来源单一/综述缺失。 | topic, cards |
