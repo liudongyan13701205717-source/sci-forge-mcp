@@ -4371,6 +4371,312 @@ def icc_reliability(subjects: list) -> dict:
 
 
 @mcp.tool()
+def ar_yule_walker_forecast(data: list, order: int = 2, steps: int = 5) -> dict:
+    """AR(p) Yule-Walker 拟合 + 多步预测。
+
+    Args:
+        data: list
+        order: int = 2
+        steps: int = 5
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.ar_yule_walker_forecast(data, order, steps)
+
+
+@mcp.tool()
+def holt_linear_trend(data: list, alpha: float = 0.3, beta: float = 0.1, steps: int = 5) -> dict:
+    """Holt 线性趋势双指数平滑：带趋势序列短期预测 + 区间。
+
+    Args:
+        data: list
+        alpha: float = 0.3
+        beta: float = 0.1
+        steps: int = 5
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.holt_linear_trend(data, alpha, beta, steps)
+
+
+@mcp.tool()
+def ewma_control_chart(data: list, lam: float = 0.2, L: float = 3.0) -> dict:
+    """EWMA 控制图：指数加权移动平均 + 控制限 + 越界点。
+
+    Args:
+        data: list
+        lam: float = 0.2
+        L: float = 3.0
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.ewma_control_chart(data, lam, L)
+
+
+@mcp.tool()
+def cusum_control_chart(data: list, k: float = 0.5, h: float = 5.0) -> dict:
+    """CUSUM 控制图：累计和上下臂 + 报警点。
+
+    Args:
+        data: list
+        k: float = 0.5
+        h: float = 5.0
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.cusum_control_chart(data, k, h)
+
+
+@mcp.tool()
+def granger_causality_test(x: list, y: list, lag: int = 2) -> dict:
+    """Granger 因果 F 检验：x 是否改善 y 的预测。
+
+    Args:
+        x: list
+        y: list
+        lag: int = 2
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.granger_causality_test(x, y, lag)
+
+
+@mcp.tool()
+def interrupted_time_series(pre: list, post: list) -> dict:
+    """中断时间序列（ITS）：干预水平跳变 + 斜率变化检验。
+
+    Args:
+        pre: list
+        post: list
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.interrupted_time_series(pre, post)
+
+
+@mcp.tool()
+def two_level_effects(factor_names: list, responses: list, levels: list = None) -> dict:
+    """两水平全因子：主效应 + 两两交互效应（Yates 顺序响应）。
+
+    Args:
+        factor_names: list
+        responses: list
+        levels: list = None
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.two_level_effects(factor_names, responses, levels)
+
+
+@mcp.tool()
+def rsm_quadratic_fit(x1: list, x2: list, y: list) -> dict:
+    """响应面二次模型（2 因素）：系数 + R² + 驻点与曲面类型。
+
+    Args:
+        x1: list
+        x2: list
+        y: list
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.rsm_quadratic_fit(x1, x2, y)
+
+
+@mcp.tool()
+def latin_square_generate(n: int = 4, seed: int = 42) -> dict:
+    """拉丁方设计生成（随机化行列与符号）。
+
+    Args:
+        n: int = 4
+        seed: int = 42
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.latin_square_generate(n, seed)
+
+
+@mcp.tool()
+def manova_oneway(groups: dict, alpha: float = 0.05) -> dict:
+    """单因素 MANOVA：Wilks Λ + Rao F 近似。
+
+    Args:
+        groups: dict
+        alpha: float = 0.05
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.manova_oneway(groups, alpha)
+
+
+@mcp.tool()
+def mahalanobis_outliers(data: list, threshold: float = 3.5) -> dict:
+    """马氏距离离群检测（考虑协方差）+ 卡方近似 p。
+
+    Args:
+        data: list
+        threshold: float = 3.5
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.mahalanobis_outliers(data, threshold)
+
+
+@mcp.tool()
+def pca_components(data: list, k: int = 2) -> dict:
+    """PCA 幂迭代：前 k 主成分、方差解释率、载荷。
+
+    Args:
+        data: list
+        k: int = 2
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.pca_components(data, k)
+
+
+@mcp.tool()
+def partial_correlation(data: list, labels: list = None) -> dict:
+    """偏相关矩阵（精度矩阵法）：控制其余变量后的两两相关。
+
+    Args:
+        data: list
+        labels: list = None
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.partial_correlation(data, labels)
+
+
+@mcp.tool()
+def missingness_patterns(data: list) -> dict:
+    """缺失模式表：按行缺失组合计数 + 列缺失率。
+
+    Args:
+        data: list
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.missingness_patterns(data)
+
+
+@mcp.tool()
+def rubin_pool(estimates: list) -> dict:
+    """Rubin 合并规则：多重插补估计合并 + 总方差/FMI。
+
+    Args:
+        estimates: list
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.rubin_pool(estimates)
+
+
+@mcp.tool()
+def propensity_smd(exposed: list, control: list) -> dict:
+    """协变量平衡：两组标准化均值差（SMD）。
+
+    Args:
+        exposed: list
+        control: list
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.propensity_smd(exposed, control)
+
+
+@mcp.tool()
+def process_capability(data: list, lsl: float = None, usl: float = None) -> dict:
+    """过程能力：Cp / Cpk / PPM 不合格率估计。
+
+    Args:
+        data: list
+        lsl: float = None
+        usl: float = None
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.process_capability(data, lsl, usl)
+
+
+@mcp.tool()
+def gauge_rr_summary(data: list) -> dict:
+    """测量系统 GRR 简化：重复性+再现性占总变异百分比 + ndc。
+
+    Args:
+        data: list
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.gauge_rr_summary(data)
+
+
+@mcp.tool()
+def egger_regression_test(effects: list, ses: list) -> dict:
+    """Egger 回归检验：漏斗图不对称（发表偏倚）。
+
+    Args:
+        effects: list
+        ses: list
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.egger_regression_test(effects, ses)
+
+
+@mcp.tool()
+def begg_mazumdar_test(effects: list, ses: list) -> dict:
+    """Begg-Mazumdar 秩相关检验（Kendall τ）：发表偏倚。
+
+    Args:
+        effects: list
+        ses: list
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.begg_mazumdar_test(effects, ses)
+
+
+@mcp.tool()
 def research_templates() -> dict:
     """列出内置科研模板（综述/实证/方法/复现/开题/预注册），含章节骨架与引导消息。
 

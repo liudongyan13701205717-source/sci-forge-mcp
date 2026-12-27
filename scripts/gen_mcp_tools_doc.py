@@ -113,6 +113,12 @@ GROUPS = [
     ("文本挖掘深化", ("topic_coherence_umass", "keyword_cooccurrence_map", "text_similarity_pairwise", "named_entity_heuristic")),
     ("功效分析扩展", ("power_two_proportions", "power_correlation", "power_anova_approx")),
     ("统计与测量", ("ks_test_distribution", "roc_auc_score", "cronbach_alpha", "cohens_kappa", "icc_reliability")),
+    ("过程控制与预测", ("ar_yule_walker_forecast", "holt_linear_trend", "ewma_control_chart", "cusum_control_chart", "granger_causality_test", "interrupted_time_series")),
+    ("实验设计进阶", ("two_level_effects", "rsm_quadratic_fit", "latin_square_generate")),
+    ("多变量分析", ("manova_oneway", "mahalanobis_outliers", "pca_components", "partial_correlation")),
+    ("缺失与因果推断", ("missingness_patterns", "rubin_pool", "propensity_smd")),
+    ("质量与测量", ("process_capability", "gauge_rr_summary")),
+    ("发表偏倚检测", ("egger_regression_test", "begg_mazumdar_test")),
     ("写作质检", ("keyword_extract", "readability", "citation_density", "corpus_stats",
                 "pdf_sections")),
 ]

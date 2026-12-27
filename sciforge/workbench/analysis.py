@@ -4225,3 +4225,788 @@ def icc_reliability(subjects: list) -> dict[str, Any]:
             "verdict": "优秀（>=0.9）" if icc >= 0.9 else "良好（0.75-0.9）" if icc >= 0.75
             else "中等（0.5-0.75）" if icc >= 0.5 else "较差（<0.5）",
             "note": "ICC(2,1) 双向随机、单评分者绝对一致；Koo & Li 2016 标准"}
+
+
+# ---------- T53 核心轮：过程控制 / 实验设计进阶 / 多变量 / 缺失与因果 / 质量测量 / 发表偏倚 ----------
+
+# ===== A. 时间序列与过程控制（6）=====
+
+def ar_yule_walker_forecast(data: list, order: int = 2, steps: int = 5) -> dict[str, Any]:
+    """AR(p) 拟合（Yule-Walker）+ 预测：自回归建模与多步外推。"""
+    xs = [float(x) for x in (data or []) if isinstance(x, (int, float))]
+    n = len(xs)
+    order = max(1, min(int(order or 2), max(1, n // 3)))
+    steps = max(1, min(int(steps or 5), 100))
+    if n < 2 * order + 4:
+        return {"ok": False, "error": f"至少 {2 * order + 4} 个观测（order={order}）"}
+    mu = _mean(xs)
+    y = [x - mu for x in xs]
+    acov = [sum(y[i] * y[i + k] for i in range(n - k)) / n for k in range(order + 1)]
+    if acov[0] <= 0:
+        return {"ok": False, "error": "序列方差为 0"}
+    # 解 Yule-Walker 方程（Toeplitz）
+    m = [[acov[abs(i - j)] for j in range(order)] + [acov[i + 1]] for i in range(order)]
+    for col in range(order):
+        piv = max(range(col, order), key=lambda r: abs(m[r][col]))
+        if abs(m[piv][col]) < 1e-14:
+            return {"ok": False, "error": "Yule-Walker 方程奇异（序列可能完全周期）"}
+        m[col], m[piv] = m[piv], m[col]
+        inv = 1.0 / m[col][col]
+        for r in range(order):
+            if r != col and m[r][col]:
+                f = m[r][col] * inv
+                for c in range(col, order + 1):
+                    m[r][c] -= f * m[col][c]
+    phi = [m[i][order] / m[i][i] for i in range(order)]
+    # 预测
+    hist = list(y)
+    fc = []
+    for _ in range(steps):
+        nxt = sum(phi[i] * hist[-1 - i] for i in range(order))
+        fc.append(mu + nxt)
+        hist.append(nxt)
+    resid_var = acov[0] * (1 - sum(phi[i] * acov[i + 1] for i in range(order)) / acov[0]) if acov[0] else 0.0
+    return {"ok": True, "order": order, "phi": [round(p, 4) for p in phi],
+            "intercept": round(mu, 4),
+            "resid_sd": round(math.sqrt(max(resid_var, 0.0)), 4),
+            "forecast": [round(f, 4) for f in fc],
+            "stationary_hint": "根在单位圆外（平稳）" if sum(abs(p) for p in phi) < 1 else "可能有单位根（差分后再拟合）",
+            "note": "Yule-Walker 矩估计；残差 SD 可用于预测区间（±1.96·sd·√h）"}
+
+
+def holt_linear_trend(data: list, alpha: float = 0.3, beta: float = 0.1, steps: int = 5) -> dict[str, Any]:
+    """Holt 线性趋势（双指数平滑）：带趋势序列的短期预测。"""
+    xs = [float(x) for x in (data or []) if isinstance(x, (int, float))]
+    if len(xs) < 4:
+        return {"ok": False, "error": "至少 4 个观测"}
+    alpha = min(max(float(alpha or 0.3), 0.01), 0.99)
+    beta = min(max(float(beta or 0.1), 0.01), 0.99)
+    steps = max(1, min(int(steps or 5), 100))
+    level = xs[0]
+    trend = xs[1] - xs[0]
+    fitted = []
+    for t in range(1, len(xs)):
+        prev_level = level
+        level = alpha * xs[t] + (1 - alpha) * (level + trend)
+        trend = beta * (level - prev_level) + (1 - beta) * trend
+        fitted.append(prev_level + trend)
+    resid = [xs[t] - fitted[t - 1] for t in range(1, len(xs))]
+    sd = math.sqrt(sum(r * r for r in resid) / max(1, len(resid) - 1))
+    fc = [round(level + h * trend, 4) for h in range(1, steps + 1)]
+    return {"ok": True, "alpha": alpha, "beta": beta,
+            "level": round(level, 4), "trend": round(trend, 4),
+            "forecast": fc, "resid_sd": round(sd, 4),
+            "forecast_interval_95": [[round(level + h * trend - 1.96 * sd * math.sqrt(1 + 0.1 * (h - 1)), 4),
+                                      round(level + h * trend + 1.96 * sd * math.sqrt(1 + 0.1 * (h - 1)), 4)]
+                                     for h in range(1, steps + 1)],
+            "note": "趋势外推不可太远（h <= n/4）；有季节性请先季节调整"}
+
+
+def ewma_control_chart(data: list, lam: float = 0.2, L: float = 3.0) -> dict[str, Any]:
+    """EWMA 控制图：指数加权移动平均 + 控制限 + 越界点（检测小幅漂移）。"""
+    xs = [float(x) for x in (data or []) if isinstance(x, (int, float))]
+    n = len(xs)
+    if n < 8:
+        return {"ok": False, "error": "至少 8 个观测"}
+    lam = min(max(float(lam or 0.2), 0.01), 0.99)
+    L = float(L or 3.0)
+    mu = _mean(xs)
+    sd = math.sqrt(sum((x - mu) ** 2 for x in xs) / max(1, n - 1))
+    z = mu
+    zs, ucl, lcl, out = [], [], [], []
+    for t in range(1, n + 1):
+        z = lam * xs[t - 1] + (1 - lam) * z
+        lim = L * sd * math.sqrt(lam / (2 - lam) * (1 - (1 - lam) ** (2 * t)))
+        zs.append(round(z, 4))
+        ucl.append(round(mu + lim, 4))
+        lcl.append(round(mu - lim, 4))
+        if t > 1 and (z > mu + lim or z < mu - lim):
+            out.append({"index": t - 1, "value": round(xs[t - 1], 4), "ewma": round(z, 4)})
+    return {"ok": True, "n": n, "lam": lam, "L": L, "center": round(mu, 4), "sigma": round(sd, 4),
+            "ewma": zs, "ucl": ucl, "lcl": lcl,
+            "out_of_control": out, "n_ooc": len(out),
+            "verdict": "过程失控（有越界点）" if out else "过程受控（无越界点）",
+            "note": "EWMA 对小漂移敏感；越界点需结合 run rules（连续 7 点同侧等）人工确认"}
+
+
+def cusum_control_chart(data: list, k: float = 0.5, h: float = 5.0) -> dict[str, Any]:
+    """CUSUM 控制图：累计和上下臂，检测均值持续偏移。"""
+    xs = [float(x) for x in (data or []) if isinstance(x, (int, float))]
+    n = len(xs)
+    if n < 8:
+        return {"ok": False, "error": "至少 8 个观测"}
+    mu = _mean(xs)
+    sd = math.sqrt(sum((x - mu) ** 2 for x in xs) / max(1, n - 1))
+    if sd <= 0:
+        return {"ok": False, "error": "序列恒定"}
+    z = [(x - mu) / sd for x in xs]
+    cpos, cneg, flags = [], [], []
+    cp = cn = 0.0
+    for i, v in enumerate(z):
+        cp = max(0.0, cp + v - float(k))
+        cn = max(0.0, cn - v - float(k))
+        cpos.append(round(cp, 4))
+        cneg.append(round(cn, 4))
+        if cp > float(h):
+            flags.append({"index": i, "arm": "上臂", "stat": round(cp, 4)})
+        if cn > float(h):
+            flags.append({"index": i, "arm": "下臂", "stat": round(cn, 4)})
+    return {"ok": True, "n": n, "k": k, "h": h, "center": round(mu, 4), "sigma": round(sd, 4),
+            "cplus": cpos, "cminus": cneg,
+            "alarms": flags, "n_alarms": len(flags),
+            "verdict": "检测到均值偏移（有报警）" if flags else "未检测到偏移",
+            "note": "k=0.5σ 检测 1σ 偏移；h=5（以 σ 计）对应 ARL≈465"}
+
+
+def granger_causality_test(x: list, y: list, lag: int = 2) -> dict[str, Any]:
+    """Granger 因果检验（F 检验，直接因果方向 x→y）：y 的预测是否受益于 x 的历史。"""
+    xs = [float(v) for v in (x or []) if isinstance(v, (int, float))]
+    ys = [float(v) for v in (y or []) if isinstance(v, (int, float))]
+    n = min(len(xs), len(ys))
+    lag = max(1, int(lag or 2))
+    if n < lag * 3 + 10:
+        return {"ok": False, "error": f"至少 {lag * 3 + 10} 个配对观测（lag={lag}）"}
+    xs, ys = xs[:n], ys[:n]
+    rows = n - lag
+    if rows < 8:
+        return {"ok": False, "error": "样本不足"}
+    # 受限模型：y_t ~ 1 + y_{t-1..t-p}
+    y_hat = ys[lag:]
+    ry = [[1.0] + [ys[t - j - 1] for j in range(lag)] for t in range(lag, n)]
+    uy = [[1.0] + [ys[t - j - 1] for j in range(lag)] + [xs[t - j - 1] for j in range(lag)] for t in range(lag, n)]
+
+    def _rss(X, target):
+        p = len(X[0])
+        m = [[sum(X[i][a] * X[i][b] for i in range(len(X))) for b in range(p)] + [sum(X[i][a] * target[i] for i in range(len(X)))]
+             for a in range(p)]
+        for col in range(p):
+            piv = max(range(col, p), key=lambda r: abs(m[r][col]))
+            if abs(m[piv][col]) < 1e-12:
+                return None
+            m[col], m[piv] = m[piv], m[col]
+            inv = 1.0 / m[col][col]
+            for r in range(p):
+                if r != col and m[r][col]:
+                    f = m[r][col] * inv
+                    for c in range(col, p + 1):
+                        m[r][c] -= f * m[col][c]
+        beta = [m[i][p] / m[i][i] for i in range(p)]
+        return sum((target[i] - sum(beta[a] * X[i][a] for a in range(p))) ** 2 for i in range(len(X)))
+
+    rss_r = _rss(ry, y_hat)
+    rss_u = _rss(uy, y_hat)
+    if rss_r is None or rss_u is None or rss_u <= 0:
+        return {"ok": False, "error": "回归奇异（变量可能恒定或完全共线）"}
+    df1, df2 = lag, rows - 2 * lag - 1
+    if df2 <= 0:
+        return {"ok": False, "error": "自由度不足"}
+    f_stat = ((rss_r - rss_u) / df1) / (rss_u / df2)
+    # F 分布 p 值近似（用 Beta 不完全积分太繁琐：用 chi2/df1 近似）
+    chi = f_stat * df1
+    p = math.exp(-chi / 2) * sum((chi / 2) ** j / math.factorial(j) for j in range(max(1, df1 // 2))) if chi < 60 else 0.0
+    return {"ok": True, "n": rows, "lag": lag, "F": round(f_stat, 3), "df": [df1, df2],
+            "p_approx": round(min(max(p, 0.0), 1.0), 4),
+            "verdict": "x Granger-引起 y" if p < 0.05 else "无证据表明 x Granger-引起 y",
+            "note": "Granger 因果是预测意义上的因果，≠ 机制因果；双向都要测（把 x/y 对调）"}
+
+
+def interrupted_time_series(pre: list, post: list) -> dict[str, Any]:
+    """中断时间序列（ITS）：干预前后的水平跳变与斜率变化检验（两段线性回归）。"""
+    a = [float(x) for x in (pre or []) if isinstance(x, (int, float))]
+    b = [float(x) for x in (post or []) if isinstance(x, (int, float))]
+    if len(a) < 4 or len(b) < 4:
+        return {"ok": False, "error": "干预前后各至少 4 个观测"}
+    n1, n2 = len(a), len(b)
+    n = n1 + n2
+    y = a + b
+    t_idx = [float(i) for i in range(n)]
+    post = [0.0] * n1 + [1.0] * n2
+    post_t = [0.0] * n1 + [float(i) for i in range(n2)]
+    X = [[1.0, t_idx[i], post[i], post_t[i]] for i in range(n)]
+    p = 4
+    m = [[sum(X[i][c] * X[i][d] for i in range(n)) for d in range(p)] + [sum(X[i][c] * y[i] for i in range(n))]
+         for c in range(p)]
+    for col in range(p):
+        piv = max(range(col, p), key=lambda r: abs(m[r][col]))
+        if abs(m[piv][col]) < 1e-12:
+            return {"ok": False, "error": "设计矩阵奇异（干预后长度过短或时间共线）"}
+        m[col], m[piv] = m[piv], m[col]
+        inv = 1.0 / m[col][col]
+        for r in range(p):
+            if r != col and m[r][col]:
+                f = m[r][col] * inv
+                for c in range(col, p + 1):
+                    m[r][c] -= f * m[col][c]
+    beta = [m[i][p] / m[i][i] for i in range(p)]
+    resid = [y[i] - sum(beta[c] * X[i][c] for c in range(p)) for i in range(n)]
+    s2 = sum(r * r for r in resid) / max(1, n - p)
+    # 用对角逆近似 se（足够做方向性判断）
+    se = []
+    for j in range(p):
+        denom = sum((X[i][j] - _mean([X[k][j] for k in range(n)])) ** 2 for i in range(n))
+        se.append(math.sqrt(s2 / denom) if denom > 0 else 1e9)
+    level_shift, slope_change = beta[2], beta[3]
+    z_level = level_shift / se[2] if se[2] else 0.0
+    z_slope = slope_change / se[3] if se[3] else 0.0
+    return {"ok": True, "n_pre": n1, "n_post": n2,
+            "pre_mean": round(_mean(a), 4), "post_mean": round(_mean(b), 4),
+            "level_shift": round(level_shift, 4), "level_z": round(z_level, 3),
+            "slope_change": round(slope_change, 4), "slope_z": round(z_slope, 3),
+            "resid_sd": round(math.sqrt(s2), 4),
+            "verdict": "干预有显著水平跳变" if abs(z_level) > 1.96
+            else "干预改变趋势（斜率）" if abs(z_slope) > 1.96
+            else "未检测到显著干预效应",
+            "note": "ITS 假设无同期其他事件；若有多组可加对照（CITS）。表内为近似 z，投稿用回归标准误复核"}
+
+
+# ===== B. 实验设计进阶（3）=====
+
+def two_level_effects(factor_names: list, responses: list, levels: list = None) -> dict[str, Any]:
+    """两水平全因子：主效应 + 两两交互效应（按 Yates 顺序给出响应）。"""
+    names = [str(n) for n in (factor_names or []) if str(n).strip()]
+    k = len(names)
+    r = [float(x) for x in (responses or []) if isinstance(x, (int, float))]
+    if k < 2 or len(r) != 2 ** k:
+        return {"ok": False, "error": f"k 个因素需 2^k={2 ** k} 个响应（按标准 Yates 顺序：第一个因素变化最慢）"}
+    lo = [float(levels[i][0]) if levels and i < len(levels) and len(levels[i]) >= 2 else -1.0 for i in range(k)]
+    hi = [float(levels[i][1]) if levels and i < len(levels) and len(levels[i]) >= 2 else 1.0 for i in range(k)]
+    # 生成每个 run 的 ±1 编码
+    signs = []
+    for run in range(2 ** k):
+        s = []
+        for j in range(k):
+            bit = (run >> (k - 1 - j)) & 1
+            s.append(1.0 if bit else -1.0)
+        signs.append(s)
+    grand = _mean(r)
+    out = []
+    for j in range(k):
+        eff = sum(signs[i][j] * r[i] for i in range(2 ** k)) / 2 ** (k - 1)
+        step = (hi[j] - lo[j]) / 2.0
+        out.append({"term": names[j], "type": "主效应", "effect_coded": round(eff, 4),
+                    "effect_per_unit": round(eff / step, 4) if step else None})
+    for a in range(k):
+        for b in range(a + 1, k):
+            eff = sum(signs[i][a] * signs[i][b] * r[i] for i in range(2 ** k)) / 2 ** (k - 1)
+            out.append({"term": f"{names[a]}×{names[b]}", "type": "交互", "effect_coded": round(eff, 4)})
+    out.sort(key=lambda x: -abs(x["effect_coded"]))
+    return {"ok": True, "k": k, "grand_mean": round(grand, 4),
+            "effects": out,
+            "largest": out[0]["term"] if out else None,
+            "note": "2 水平无重复设计无法估计误差，最大效应不可判显著；加中心点/重复才能做检验"}
+
+
+def rsm_quadratic_fit(x1: list, x2: list, y: list) -> dict[str, Any]:
+    """响应面二次模型（2 因素）：y = b0 + b1 x1 + b2 x2 + b11 x1² + b22 x2² + b12 x1x2 + 驻点。"""
+    a = [float(v) for v in (x1 or [])]
+    b = [float(v) for v in (x2 or [])]
+    yy = [float(v) for v in (y or [])]
+    n = len(a)
+    if not (len(b) == len(yy) == n) or n < 7:
+        return {"ok": False, "error": "x1/x2/y 等长且至少 7 个点（≥6 参数 + 1 自由度）"}
+    X = [[1.0, a[i], b[i], a[i] ** 2, b[i] ** 2, a[i] * b[i]] for i in range(n)]
+    p = 6
+    m = [[sum(X[i][c] * X[i][d] for i in range(n)) for d in range(p)] + [sum(X[i][c] * yy[i] for i in range(n))]
+         for c in range(p)]
+    for col in range(p):
+        piv = max(range(col, p), key=lambda r: abs(m[r][col]))
+        if abs(m[piv][col]) < 1e-12:
+            return {"ok": False, "error": "设计矩阵奇异——需至少 3 个不同 x1 水平且中心点等"}
+        m[col], m[piv] = m[piv], m[col]
+        inv = 1.0 / m[col][col]
+        for r in range(p):
+            if r != col and m[r][col]:
+                f = m[r][col] * inv
+                for c in range(col, p + 1):
+                    m[r][c] -= f * m[col][c]
+    beta = [m[i][p] / m[i][i] for i in range(p)]
+    resid = [yy[i] - sum(beta[c] * X[i][c] for c in range(p)) for i in range(n)]
+    s2 = sum(r * r for r in resid) / max(1, n - p)
+    r2 = 1 - sum(r * r for r in resid) / max(1e-12, sum((v - _mean(yy)) ** 2 for v in yy))
+    # 驻点：解 [2b11, b12; b12, 2b22] x = -[b1; b2]
+    A11, A12, A22 = 2 * beta[3], beta[5], 2 * beta[4]
+    det = A11 * A22 - A12 * A12
+    stationary = None
+    surface = "鞍面"
+    if abs(det) > 1e-12:
+        sx1 = (-A22 * beta[1] + A12 * beta[2]) / det
+        sx2 = (-A11 * beta[2] + A12 * beta[1]) / det
+        stationary = [round(sx1, 4), round(sx2, 4)]
+        surface = "极大点" if A11 < 0 and det > 0 else "极小点" if A11 > 0 and det > 0 else "鞍点"
+    return {"ok": True, "n": n, "coefficients": {
+        "b0": round(beta[0], 4), "b1": round(beta[1], 4), "b2": round(beta[2], 4),
+        "b11": round(beta[3], 4), "b22": round(beta[4], 4), "b12": round(beta[5], 4)},
+            "r2": round(r2, 4), "resid_sd": round(math.sqrt(s2), 4),
+            "stationary_point": stationary, "surface_type": surface,
+            "note": "驻点只在设计域内才有意义；中心点重复用于 lack-of-fit 检验"}
+
+
+def latin_square_generate(n: int = 4, seed: int = 42) -> dict[str, Any]:
+    """拉丁方设计生成：n×n 行列平衡（控制两个区组），可随机化符号/行列/列。"""
+    n = int(n or 0)
+    if n < 2 or n > 12:
+        return {"ok": False, "error": "n 取 2-12（行=列=处理数）"}
+    base = [[(i + j) % n for j in range(n)] for i in range(n)]
+    letters = [chr(ord("A") + i) for i in range(n)]
+    import random
+    rng = random.Random(int(seed or 42))
+    # 随机重排行、列，再随机重命名符号
+    rows = list(range(n))
+    cols = list(range(n))
+    rng.shuffle(rows)
+    rng.shuffle(cols)
+    perm = list(range(n))
+    rng.shuffle(perm)
+    square = [[letters[perm[base[rows[i]][cols[j]]]] for j in range(n)] for i in range(n)]
+    return {"ok": True, "n": n, "square": square,
+            "valid": all(len(set(row)) == n for row in square) and all(len({square[i][j] for i in range(n)}) == n for j in range(n)),
+            "treatments": letters,
+            "note": "每处理出现 n 次，每行每列各一次；残差 df=(n-1)(n-2)，n=2-3 太小"}
+
+# ===== C. 多变量（4）=====
+
+def _mat_inv(a: list[list[float]]) -> list[list[float]] | None:
+    """高斯-若尔当求逆（n<=8 足够）。"""
+    n = len(a)
+    m = [list(map(float, a[i])) + [1.0 if i == j else 0.0 for j in range(n)] for i in range(n)]
+    for col in range(n):
+        piv = max(range(col, n), key=lambda r: abs(m[r][col]))
+        if abs(m[piv][col]) < 1e-12:
+            return None
+        m[col], m[piv] = m[piv], m[col]
+        inv = 1.0 / m[col][col]
+        for r in range(n):
+            if r != col:
+                f = m[r][col] * inv
+                if f:
+                    for c in range(col, 2 * n):
+                        m[r][c] -= f * m[col][c]
+    # 前向消元后左块为对角阵，除以主元归一化
+    out = []
+    for i in range(n):
+        piv_i = m[i][i]
+        out.append([m[i][n + j] / piv_i for j in range(n)])
+    return out
+
+
+def _mat_det(a: list[list[float]]) -> float:
+    """行列式（高斯消元）。"""
+    n = len(a)
+    m = [list(map(float, r)) for r in a]
+    det = 1.0
+    for col in range(n):
+        piv = max(range(col, n), key=lambda r: abs(m[r][col]))
+        if abs(m[piv][col]) < 1e-15:
+            return 0.0
+        if piv != col:
+            m[col], m[piv] = m[piv], m[col]
+            det = -det
+        det *= m[col][col]
+        inv = 1.0 / m[col][col]
+        for r in range(col + 1, n):
+            f = m[r][col] * inv
+            if f:
+                for c in range(col, n):
+                    m[r][c] -= f * m[col][c]
+    return det
+
+
+def manova_oneway(groups: dict, alpha: float = 0.05) -> dict[str, Any]:
+    """单因素 MANOVA：Wilks Λ + Rao F 近似（多个连续结局同时比较组间差异）。"""
+    gs = {str(k): [[float(v) for v in row] for row in rows] for k, rows in (groups or {}).items()
+          if isinstance(rows, (list, tuple)) and rows}
+    names = list(gs.keys())
+    if len(names) < 2:
+        return {"ok": False, "error": "至少 2 组，每组是多元观测矩阵（行=观测，列=结局变量）"}
+    p = len(gs[names[0]][0])
+    ns = [len(gs[g]) for g in names]
+    N = sum(ns)
+    if any(len(row) != p for g in names for row in gs[g]):
+        return {"ok": False, "error": "各观测的结局变量数须一致"}
+    if N - len(names) <= p or len(names) < 2:
+        return {"ok": False, "error": f"样本量不足（每组需多于 p={p} 个观测）"}
+    grand = [_mean([gs[g][i][j] for g in names for i in range(len(gs[g]))]) for j in range(p)]
+    # W 组内 SSCP + B 组间 SSCP
+    W = [[0.0] * p for _ in range(p)]
+    B = [[0.0] * p for _ in range(p)]
+    for g in names:
+        gm = [_mean([row[j] for row in gs[g]]) for j in range(p)]
+        for row in gs[g]:
+            d = [row[j] - gm[j] for j in range(p)]
+            for a in range(p):
+                for b in range(p):
+                    W[a][b] += d[a] * d[b]
+        dg = [gm[j] - grand[j] for j in range(p)]
+        for a in range(p):
+            for b in range(p):
+                B[a][b] += ns[names.index(g)] * dg[a] * dg[b]
+    T = [[W[a][b] + B[a][b] for b in range(p)] for a in range(p)]
+    detW, detT = _mat_det(W), _mat_det(T)
+    if detT <= 0 or detW <= 0:
+        return {"ok": False, "error": "协方差矩阵奇异（共线或常数变量）"}
+    wilks = detW / detT
+    # Rao's F approximation
+    k = len(names)
+    s = math.sqrt((p ** 2 * (k - 1) ** 2 - 4) / max(1e-12, p ** 2 + (k - 1) ** 2 - 5)) if (p ** 2 + (k - 1) ** 2 - 5) > 0 else 1.0
+    df1 = p * (k - 1)
+    df2 = s * (N - k - (p - (k - 1)) / 2) - (df1 - 2) / 2
+    if df2 <= 0:
+        return {"ok": False, "error": "自由度不足（样本太少）"}
+    F = ((1 - wilks ** (1 / s)) / wilks ** (1 / s)) * (df2 / df1)
+    # p 值用 F 的 chi2/df1 近似（df2 大时准）
+    chi = F * df1
+    pv = math.exp(-chi / 2) * sum((chi / 2) ** j / math.factorial(j) for j in range(max(1, df1 // 2))) if chi < 60 else 0.0
+    return {"ok": True, "n_groups": k, "n_total": N, "n_outcomes": p,
+            "wilks_lambda": round(wilks, 4), "F_approx": round(F, 3), "df": [round(df1, 2), round(df2, 2)],
+            "p_approx": round(min(max(pv, 0.0), 1.0), 4),
+            "verdict": "组间存在显著差异" if pv < alpha else "组间无显著差异",
+            "note": "Wilks Λ 越小差异越大；显著后需做单因素 ANOVA + 事后检验定位具体结局"}
+
+
+def mahalanobis_outliers(data: list, threshold: float = 3.5) -> dict[str, Any]:
+    """马氏距离离群检测：多元异常点（考虑变量协方差），卡方近似 p 值。"""
+    rows = [[float(v) for v in r] for r in (data or []) if isinstance(r, (list, tuple))]
+    n = len(rows)
+    if n < 5:
+        return {"ok": False, "error": "至少 5 行观测"}
+    p = len(rows[0])
+    if any(len(r) != p for r in rows):
+        return {"ok": False, "error": "各行列数须一致"}
+    means = [_mean([rows[i][j] for i in range(n)]) for j in range(p)]
+    cov = [[sum((rows[i][a] - means[a]) * (rows[i][b] - means[b]) for i in range(n)) / (n - 1) for b in range(p)] for a in range(p)]
+    inv = _mat_inv(cov)
+    if inv is None:
+        return {"ok": False, "error": "协方差矩阵奇异（变量共线）"}
+    dists = []
+    for i, r in enumerate(rows):
+        d = [r[j] - means[j] for j in range(p)]
+        md2 = sum(d[a] * inv[a][b] * d[b] for a in range(p) for b in range(p))
+        dists.append({"index": i, "md": round(math.sqrt(max(md2, 0.0)), 4)})
+    # 卡方 p 值近似：用 Wilson-Hilferty 近似卡方分布
+    def _chi2_sf(x: float, df: int) -> float:
+        if x <= 0:
+            return 1.0
+        z = ((x / df) ** (1 / 3) - (1 - 2 / (9 * df))) / math.sqrt(2 / (9 * df))
+        return 0.5 * math.erfc(z / math.sqrt(2))
+    out = []
+    for o in dists:
+        chi2 = o["md"] ** 2
+        pv = _chi2_sf(chi2, p)
+        o["p_approx"] = round(pv, 4)
+        o["outlier"] = pv < 0.05 / n  # Bonferroni 校正
+        if o["outlier"] or o["md"] > threshold * math.sqrt(p):
+            out.append(o)
+    out.sort(key=lambda o: -o["md"])
+    return {"ok": True, "n": n, "p_dim": p,
+            "top": sorted(dists, key=lambda o: -o["md"])[:5],
+            "outliers": out,
+            "n_outliers": len(out),
+            "verdict": f"{len(out)} 个多元离群点" if out else "未发现多元离群点",
+            "note": "离群不等于错误——先看是否是真实极端样本；小样本时协方差估计不稳"}
+
+
+def pca_components(data: list, k: int = 2) -> dict[str, Any]:
+    """PCA（幂迭代）：前 k 主成分、方差解释率、载荷与得分（变量标准化）。"""
+    rows = [[float(v) for v in r] for r in (data or []) if isinstance(r, (list, tuple))]
+    n = len(rows)
+    k = int(k or 2)
+    if n < 4:
+        return {"ok": False, "error": "至少 4 行观测"}
+    p = len(rows[0])
+    if any(len(r) != p for r in rows) or p < 2:
+        return {"ok": False, "error": "需等列数且至少 2 个变量"}
+    k = max(1, min(k, p))
+    means = [_mean([rows[i][j] for i in range(n)]) for j in range(p)]
+    sds = [math.sqrt(sum((rows[i][j] - means[j]) ** 2 for i in range(n)) / max(1, n - 1)) or 1.0 for j in range(p)]
+    Z = [[(rows[i][j] - means[j]) / sds[j] for j in range(p)] for i in range(n)]
+    C = [[sum(Z[i][a] * Z[i][b] for i in range(n)) / max(1, n - 1) for b in range(p)] for a in range(p)]
+    comps = []
+    total_var = sum(C[i][i] for i in range(p))
+    for kk in range(k):
+        v = [1.0 / math.sqrt(p)] * p
+        for _ in range(100):
+            w = [sum(C[a][b] * v[b] for b in range(p)) for a in range(p)]
+            norm = math.sqrt(sum(x * x for x in w)) or 1.0
+            v2 = [x / norm for x in w]
+            if max(abs(v2[i] - v[i]) for i in range(p)) < 1e-10:
+                v = v2
+                break
+            v = v2
+        lam = sum(v[a] * sum(C[a][b] * v[b] for b in range(p)) for a in range(p))
+        comps.append({"loading": [round(x, 4) for x in v], "variance": round(lam, 4),
+                      "explained_pct": round(100 * lam / total_var, 2) if total_var else 0.0})
+        # 降秩：C -= lam v vT
+        C = [[C[a][b] - lam * v[a] * v[b] for b in range(p)] for a in range(p)]
+    return {"ok": True, "n": n, "p": p, "k": k,
+            "components": comps,
+            "total_explained_pct": round(sum(c["explained_pct"] for c in comps), 2),
+            "note": "变量已标准化；载荷绝对值大→该变量主导该成分。累计解释 >=70-80% 通常够用"}
+
+
+def partial_correlation(data: list, labels: list = None) -> dict[str, Any]:
+    """偏相关矩阵：控制其余变量后的两两相关（精度矩阵法，来自相关矩阵求逆）。"""
+    rows = [[float(v) for v in r] for r in (data or []) if isinstance(r, (list, tuple))]
+    n = len(rows)
+    if n < 5:
+        return {"ok": False, "error": "至少 5 行观测"}
+    p = len(rows[0])
+    if any(len(r) != p for r in rows) or p < 3:
+        return {"ok": False, "error": "至少 3 个变量且等列数"}
+    means = [_mean([rows[i][j] for i in range(n)]) for j in range(p)]
+    sds = [math.sqrt(sum((rows[i][j] - means[j]) ** 2 for i in range(n)) / max(1, n - 1)) or 1.0 for j in range(p)]
+    Z = [[(rows[i][j] - means[j]) / sds[j] for j in range(p)] for i in range(n)]
+    R = [[sum(Z[i][a] * Z[i][b] for i in range(n)) / max(1, n - 1) for b in range(p)] for a in range(p)]
+    inv = _mat_inv(R)
+    if inv is None:
+        return {"ok": False, "error": "相关矩阵奇异（变量完全共线）"}
+    labs = [str(x) for x in (labels or [f"v{j}" for j in range(p)])][:p]
+    pc = [[0.0] * p for _ in range(p)]
+    for a in range(p):
+        for b in range(p):
+            if a == b:
+                pc[a][b] = 1.0
+            else:
+                pc[a][b] = round(-inv[a][b] / math.sqrt(inv[a][a] * inv[b][b]), 4)
+    pairs = [{"a": labs[a], "b": labs[b], "partial_r": pc[a][b]}
+             for a in range(p) for b in range(a + 1, p)]
+    pairs.sort(key=lambda x: -abs(x["partial_r"]))
+    return {"ok": True, "n": n, "variables": labs,
+            "partial_matrix": pc, "top_pairs": pairs[:5],
+            "note": "控制其余变量后的净相关；与原始相关差异大=被第三变量混淆或中介"}
+
+
+# ===== D. 缺失数据与因果推断（3）=====
+
+def missingness_patterns(data: list) -> dict[str, Any]:
+    """缺失模式表：每行缺失字段组合计数 + 逐列缺失率 + 完全缺失行。"""
+    rows = [r for r in (data or []) if isinstance(r, dict)]
+    if not rows:
+        return {"ok": False, "error": "data 为非空 dict 列表（每行一条记录）"}
+    cols = sorted({k for r in rows for k in r})
+    n = len(rows)
+    col_missing = {c: sum(1 for r in rows if r.get(c) in (None, "", "NA", "NaN")) for c in cols}
+    patterns: Counter = Counter()
+    for r in rows:
+        miss = tuple(c for c in cols if r.get(c) in (None, "", "NA", "NaN"))
+        patterns[miss] += 1
+    pat_rows = [{"missing_fields": list(p), "count": cnt,
+                 "pct": round(100 * cnt / n, 1)} for p, cnt in patterns.most_common(10)]
+    complete = patterns.get((), 0)
+    high = [c for c, v in col_missing.items() if v / n > 0.2]
+    return {"ok": True, "n_rows": n, "n_cols": len(cols),
+            "complete_rows": complete, "complete_pct": round(100 * complete / n, 1),
+            "column_missing_pct": {c: round(100 * v / n, 1) for c, v in sorted(col_missing.items(), key=lambda kv: -kv[1])},
+            "patterns": pat_rows,
+            "high_missing_cols": high,
+            "verdict": "完整数据" if complete == n else f"缺失集中在 {len(patterns) - (1 if complete else 0)} 种模式中",
+            "note": "缺失率>20% 的列考虑删除/插补；多模式并发提示 MAR/MNAR，需做敏感性分析"}
+
+
+def rubin_pool(estimates: list) -> dict[str, Any]:
+    """Rubin 合并规则：多重插补的估计值合并（点估计/组内方差/组间方差/总方差/df）。"""
+    rows = []
+    for e in estimates or []:
+        if isinstance(e, dict) and "estimate" in e:
+            rows.append((float(e["estimate"]), float(e.get("variance", e.get("se", 0)) ** 2 if "se" in e else e.get("variance", 0))))
+    if len(rows) < 2:
+        return {"ok": False, "error": "至少 2 次插补，estimates [{estimate, variance 或 se}]"}
+    m = len(rows)
+    qbar = _mean([q for q, _ in rows])
+    ubar = _mean([v for _, v in rows])
+    b = sum((q - qbar) ** 2 for q, _ in rows) / max(1, m - 1)
+    T = ubar + (1 + 1 / m) * b
+    lam = (1 + 1 / m) * b / T if T > 0 else 0.0
+    df_old = (m - 1) / max(lam * lam, 1e-12) if lam > 0 else float("inf")
+    se = math.sqrt(T)
+    return {"ok": True, "m": m,
+            "pooled_estimate": round(qbar, 4), "within_var": round(ubar, 4),
+            "between_var": round(b, 4), "total_var": round(T, 4),
+            "se": round(se, 4),
+            "ci95": [round(qbar - 1.96 * se, 4), round(qbar + 1.96 * se, 4)],
+            "fmi": round(lam, 3), "df_old": round(df_old, 1) if df_old != float("inf") else "inf",
+            "verdict": "插补间变异小（结果稳健）" if lam < 0.1 else "插补间变异大（需更多插补/检查模型）",
+            "note": "FMI = 缺失信息比例；m>=20 时 df 用 inf 即可"}
+
+
+def propensity_smd(exposed: list, control: list) -> dict[str, Any]:
+    """倾向得分/协变量平衡：两组各协变量的标准化均值差（|SMD|<0.1 视为平衡）。"""
+    a, b = exposed or [], control or []
+    if not a or not b or not isinstance(a[0], dict) or not isinstance(b[0], dict):
+        return {"ok": False, "error": "exposed/control 为非空 dict 列表（每行协变量相同字段）"}
+    cols = sorted(set(a[0]) & set(b[0]))
+    if not cols:
+        return {"ok": False, "error": "两组没有共同协变量"}
+    out = []
+    for c in cols:
+        va = [float(r[c]) for r in a if r.get(c) is not None]
+        vb = [float(r[c]) for r in b if r.get(c) is not None]
+        if not va or not vb:
+            continue
+        ma, mb = _mean(va), _mean(vb)
+        sa = math.sqrt(sum((x - ma) ** 2 for x in va) / max(1, len(va) - 1))
+        sb = math.sqrt(sum((x - mb) ** 2 for x in vb) / max(1, len(vb) - 1))
+        pooled = math.sqrt((sa * sa + sb * sb) / 2) or 1.0
+        smd = (ma - mb) / pooled
+        out.append({"covariate": c, "mean_exposed": round(ma, 4), "mean_control": round(mb, 4),
+                    "smd": round(smd, 4), "balanced": abs(smd) < 0.1})
+    out.sort(key=lambda x: -abs(x["smd"]))
+    imbalanced = [o["covariate"] for o in out if not o["balanced"]]
+    return {"ok": True, "n_exposed": len(a), "n_control": len(b),
+            "covariates": out, "imbalanced": imbalanced,
+            "verdict": "两组协变量平衡" if not imbalanced else f"{len(imbalanced)} 个协变量不平衡（|SMD|>=0.1）",
+            "note": "匹配/加权后 |SMD|<0.1（stricter <0.05）是平衡标准；协变量本身不是倾向得分"}
+
+
+# ===== E. 质量与测量（2）=====
+
+def process_capability(data: list, lsl: float = None, usl: float = None) -> dict[str, Any]:
+    """过程能力：Cp / Cpk / Pp / PPM 不合格率估计（单/双边规格）。"""
+    xs = [float(x) for x in (data or []) if isinstance(x, (int, float))]
+    n = len(xs)
+    if n < 5:
+        return {"ok": False, "error": "至少 5 个观测"}
+    if lsl is None and usl is None:
+        return {"ok": False, "error": "至少给一个规格限（lsl 或 usl）"}
+    mu = _mean(xs)
+    sd = math.sqrt(sum((x - mu) ** 2 for x in xs) / max(1, n - 1))
+    if sd <= 0:
+        return {"ok": False, "error": "过程无变异（sd=0）"}
+    six = 6 * sd
+    cups = [((usl - mu) / (3 * sd)) if usl is not None else None,
+            ((mu - lsl) / (3 * sd)) if lsl is not None else None]
+    cp = ((usl - lsl) / six) if (usl is not None and lsl is not None) else None
+    cpk = min([c for c in cups if c is not None])
+    ppk = cpk
+    # PPM 不合格率（正态近似）
+    from math import erf
+    def _phi(z):
+        return 0.5 * (1 + erf(z / math.sqrt(2)))
+    ppm = 0.0
+    if usl is not None:
+        ppm += (1 - _phi((usl - mu) / sd)) * 1e6
+    if lsl is not None:
+        ppm += _phi((lsl - mu) / sd) * 1e6
+    return {"ok": True, "n": n, "mean": round(mu, 4), "sd": round(sd, 4),
+            "cp": round(cp, 3) if cp is not None else None,
+            "cpk": round(cpk, 3), "ppk": round(ppk, 3),
+            "ppm_defects_est": round(ppm, 1),
+            "verdict": "优秀（Cpk>=1.33）" if cpk >= 1.33 else "勉强（1.0-1.33）" if cpk >= 1.0
+            else "不足（<1.0，过程不可接受）",
+            "note": "Cp 看潜在能力（规格宽度/过程宽度），Cpk 看中心偏移；半导体常要求 Cpk>=1.67"}
+
+
+def gauge_rr_summary(data: list) -> dict[str, Any]:
+    """测量系统 GRR 简化（两因素无交互 ANOVA）：重复性+再现性占总变异百分比。"""
+    rows = []
+    for r in (data or []):
+        if isinstance(r, dict) and isinstance(r.get("values"), (list, tuple)):
+            rows.append({"part": str(r.get("part", "")), "rater": str(r.get("rater", "")),
+                         "values": [float(v) for v in r["values"]]})
+    if len(rows) < 2:
+        return {"ok": False, "error": "需要 {part, rater, values: [重复测量...]} 列表"}
+    # 拆成 (part, rater) 单元
+    cell = {}
+    for r in rows:
+        key = (r["part"], r["rater"])
+        cell.setdefault(key, []).extend(r["values"])
+    parts = sorted({k[0] for k in cell})
+    raters = sorted({k[1] for k in cell})
+    if len(parts) < 2 or len(raters) < 2:
+        return {"ok": False, "error": "至少 2 个部件 × 2 个评价人"}
+    reps = [len(v) for v in cell.values()]
+    if min(reps) < 2:
+        return {"ok": False, "error": "每个 部件×评价人 至少重复测量 2 次"}
+    n_rep = min(reps)
+    p, o = len(parts), len(raters)
+    all_vals = [v for cell_v in cell.values() for v in cell_v]
+    grand = _mean(all_vals)
+    # 简化：EV=组内重复性方差；AV=评价人均值方差
+    ss_e = sum((v - _mean(vs)) ** 2 for vs in cell.values() for v in vs)
+    ms_e = ss_e / max(1, p * o * (n_rep - 1)) if min(reps) == n_rep else ss_e / max(1, sum(len(vs) - 1 for vs in cell.values()))
+    rater_means = [_mean([v for r in rows if r["rater"] == oi for v in r["values"]]) for oi in raters]
+    part_means = [_mean([v for r in rows if r["part"] == pi for v in r["values"]]) for pi in parts]
+    var_part = max(0.0, sum((m - grand) ** 2 for m in part_means) / max(1, p - 1) - ms_e / max(1, n_rep * o))
+    var_av = max(0.0, sum((m - grand) ** 2 for m in rater_means) / max(1, o - 1) - ms_e / max(1, n_rep * p))
+    ev = ms_e
+    grr = ev + var_av
+    total = grr + var_part
+    pct_grr = 100 * math.sqrt(grr) / math.sqrt(total) if total > 0 else 0.0
+    pct_part = 100 * math.sqrt(var_part) / math.sqrt(total) if total > 0 else 100.0
+    ndc = int(1.41 * math.sqrt(var_part) / math.sqrt(grr)) if grr > 0 else 99
+    return {"ok": True, "n_parts": p, "n_raters": o, "n_repeats": n_rep,
+            "var_repeatability": round(ev, 6), "var_reproducibility": round(var_av, 6),
+            "var_part": round(var_part, 6),
+            "pct_grr": round(pct_grr, 1), "pct_part": round(pct_part, 1),
+            "ndc": ndc,
+            "verdict": "可接受（%GRR<10）" if pct_grr < 10 else "有条件接受（10-30）" if pct_grr < 30
+            else "不可接受（>30%，测量系统需改进）",
+            "note": "AIAG 标准：%GRR<10 优、10-30 有条件、>30 不可；ndc>=5 才能分辨过程差异"}
+
+
+# ===== F. 发表偏倚（2）=====
+
+def egger_regression_test(effects: list, ses: list) -> dict[str, Any]:
+    """Egger 回归检验：效应/SE 对 1/SE 回归，截距显著→小样本偏倚（漏斗不对称）。"""
+    e = [float(x) for x in (effects or [])]
+    s = [float(x) for x in (ses or [])]
+    if len(e) != len(s) or len(e) < 5:
+        return {"ok": False, "error": "effects 与 ses 等长且 >=5 项研究"}
+    if any(v <= 0 for v in s):
+        return {"ok": False, "error": "ses 须全为正"}
+    z = [e[i] / s[i] for i in range(len(e))]
+    x = [1.0 / s[i] for i in range(len(e))]
+    mx, mz = _mean(x), _mean(z)
+    sxx = sum((v - mx) ** 2 for v in x)
+    if sxx <= 0:
+        return {"ok": False, "error": "SE 全相同，无法回归"}
+    b = sum((x[i] - mx) * (z[i] - mz) for i in range(len(x))) / sxx
+    a = mz - b * mx
+    resid = [z[i] - (a + b * x[i]) for i in range(len(z))]
+    n = len(x)
+    s2 = sum(r * r for r in resid) / max(1, n - 2)
+    se_a = math.sqrt(s2 * (1 / n + mx * mx / sxx))
+    t = a / se_a if se_a > 0 else 0.0
+    # t 分布 p 值近似（df=n-2，用正态近似）
+    p = math.erfc(abs(t) / math.sqrt(2))
+    return {"ok": True, "k": n, "intercept": round(a, 4), "slope": round(b, 4),
+            "se_intercept": round(se_a, 4), "t": round(t, 3), "p_approx": round(min(p, 1.0), 4),
+            "verdict": "提示漏斗不对称（可能发表偏倚）" if p < 0.05 else "未检出显著不对称",
+            "note": "Egger 对效应量异质性敏感——先用 meta_analysis_pooled 看 I²；k<10 时检验力低"}
+
+
+def begg_mazumdar_test(effects: list, ses: list) -> dict[str, Any]:
+    """Begg-Mazumdar 秩相关检验（Kendall τ）：标准化效应与方差秩的相关。"""
+    e = [float(x) for x in (effects or [])]
+    s = [float(x) for x in (ses or [])]
+    if len(e) != len(s) or len(e) < 5:
+        return {"ok": False, "error": "effects 与 ses 等长且 >=5 项研究"}
+    if any(v <= 0 for v in s):
+        return {"ok": False, "error": "ses 须全为正"}
+    z = [e[i] / s[i] - e[i] / max(s[i] ** 2, 1e-12) * 0 for i in range(len(e))]  # 标准化效应
+    var = [s[i] ** 2 for i in range(len(e))]
+    n = len(e)
+
+    def _rank(vals):
+        order = sorted(range(len(vals)), key=lambda i: vals[i])
+        ranks = [0.0] * len(vals)
+        for pos, i in enumerate(order):
+            ranks[i] = pos + 1.0
+        return ranks
+
+    rz, rv = _rank(z), _rank(var)
+    conc = disc = 0
+    for i in range(n):
+        for j in range(i + 1, n):
+            if (rz[i] - rz[j]) * (rv[i] - rv[j]) > 0:
+                conc += 1
+            elif (rz[i] - rz[j]) * (rv[i] - rv[j]) < 0:
+                disc += 1
+    tau = (conc - disc) / (conc + disc) if (conc + disc) else 0.0
+    # τ 的近似 z 统计量
+    se = math.sqrt(2 * (2 * n + 5) / (9 * n * (n - 1)))
+    zs = tau / se if se > 0 else 0.0
+    p = 2 * (1 - 0.5 * (1 + math.erf(abs(zs) / math.sqrt(2))))
+    return {"ok": True, "k": n, "tau": round(tau, 4), "z": round(zs, 3),
+            "p_approx": round(min(p, 1.0), 4),
+            "verdict": "提示小研究效应更大（发表偏倚可能）" if p < 0.05 else "未检出秩相关证据",
+            "note": "Begg 检验力弱于 Egger；两者不一致时以漏斗图目检 + 剪补法为准"}

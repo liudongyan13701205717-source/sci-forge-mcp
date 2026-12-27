@@ -227,7 +227,7 @@ def test_t28_tools_registered_via_stdio():
                 "abstract_check", "deadline_add", "deadline_list",
                 "arxiv_search", "zotero_local"}
     assert expected <= names, f"缺少：{expected - names}"
-    assert len(names) == 273
+    assert len(names) == 293
     assert json.loads(r1)["brief"]["corpus_size"] == 0
     assert json.loads(r2)["ok"] is True
     assert json.loads(r3)["rows"] == 3
@@ -398,7 +398,7 @@ def test_t34_tools_registered_via_stdio():
 
     names, r1, r2 = asyncio.run(_run())
     assert {"bm25_search", "citation_network", "research_gaps", "overlap_matrix"} <= names
-    assert len(names) == 273
+    assert len(names) == 293
     assert json.loads(r1)["hits"][0]["id"] == "a"
     assert json.loads(r2)["ok"] is True
 
@@ -841,3 +841,88 @@ def test_t52_textmining_power_measure():
     assert not icc["ok"]  # 无残差方差
     icc2 = an.icc_reliability([[9, 8, 9], [6, 6, 7], [8, 7, 8], [5, 5, 4]])
     assert icc2["ok"] and icc2["icc_2_1"] > 0.7
+
+
+def test_t53_process_control_design():
+    import math
+    import random
+    from sciforge.workbench import analysis as an
+    debug = [5, 6, 7, 6, 5, 6, 7, 8, 7, 6, 7, 8, 9, 8, 7]
+    ar = an.ar_yule_walker_forecast(debug, 2, 3)
+    assert ar["ok"] and len(ar["forecast"]) == 3 and len(ar["phi"]) == 2
+    assert not an.ar_yule_walker_forecast([1.0] * 10)["ok"]
+    ho = an.holt_linear_trend([1 + i * 2 for i in range(12)], steps=3)
+    assert ho["ok"] and len(ho["forecast"]) == 3 and ho["trend"] > 0
+    assert not an.holt_linear_trend([1.0, 2.0])["ok"]
+    drift = [10 + 0.5 * math.sin(i / 2) + (0.3 * i if i > 15 else 0) for i in range(40)]
+    ew = an.ewma_control_chart(drift, 0.2, 3.0)
+    assert ew["ok"] and ew["n_ooc"] >= 1
+    cu = an.cusum_control_chart(drift)
+    assert cu["ok"] and cu["n_alarms"] >= 1
+    assert not an.ewma_control_chart([1.0] * 5)["ok"]
+    x = [math.sin(i / 3) for i in range(60)]
+    y = [x[i - 1] + 0.01 * (i % 5) for i in range(60)]
+    gr = an.granger_causality_test(x, y, 2)
+    assert gr["ok"] and gr["p_approx"] < 0.05
+    assert not an.granger_causality_test([1.0], [2.0], 2)["ok"]
+    its = an.interrupted_time_series([1, 1.1, 0.9, 1.0, 1.05], [3.0, 3.1, 3.2, 3.0, 3.1])
+    assert its["ok"] and "水平跳变" in its["verdict"]
+    assert not an.interrupted_time_series([1, 2], [3, 4])["ok"]
+    fe = an.two_level_effects(["T", "P"], [60, 72, 52, 83])
+    assert fe["ok"] and fe["effects"][0]["term"] == "P"  # 最大效应排首位
+    assert not an.two_level_effects(["T"], [1, 2])["ok"]
+    rng = random.Random(1)
+    x1 = [-1, 1, -1, 1, -1, 1, 0, 0, 0]
+    x2 = [-1, -1, 1, 1, 0, 0, -1, 1, 0]
+    yy = [10 + 2 * x1[i] - 3 * x2[i] + 0.5 * x1[i] * x2[i] - x1[i] ** 2 - 0.5 * x2[i] ** 2 + rng.gauss(0, 0.05) for i in range(9)]
+    rsm = an.rsm_quadratic_fit(x1, x2, yy)
+    assert rsm["ok"] and rsm["r2"] > 0.95 and rsm["stationary_point"] is not None
+    assert not an.rsm_quadratic_fit([1, 2], [1, 2], [1, 2])["ok"]
+    ls = an.latin_square_generate(4, 7)
+    assert ls["ok"] and ls["valid"] and len(ls["square"]) == 4
+    assert not an.latin_square_generate(1)["ok"]
+
+
+def test_t53_multivariate_quality_bias():
+    import random
+    from sciforge.workbench import analysis as an
+    g = {"A": [[1, 2], [1.2, 2.1], [0.9, 1.9], [1.1, 2.0]], "B": [[3, 5], [3.1, 5.2], [2.9, 4.8], [3.0, 5.1]]}
+    ma = an.manova_oneway(g)
+    assert ma["ok"] and "显著" in ma["verdict"] and ma["wilks_lambda"] < 0.1
+    assert not an.manova_oneway({"A": [[1, 2]]})["ok"]
+    rng = random.Random(3)
+    pts = [[rng.gauss(0, 1), rng.gauss(0, 1)] for _ in range(20)] + [[10, 10]]
+    mo = an.mahalanobis_outliers(pts)
+    assert mo["ok"] and mo["n_outliers"] == 1 and mo["outliers"][0]["index"] == 20
+    assert not an.mahalanobis_outliers([[1, 2]])["ok"]
+    pca = an.pca_components([[1, 2, 3], [2, 4, 5], [3, 5, 7], [4, 8, 10], [5, 10, 13]], 2)
+    assert pca["ok"] and pca["total_explained_pct"] > 95
+    assert not an.pca_components([[1, 1], [2, 2]])["ok"]
+    pc = an.partial_correlation([[1, 2, 3], [2, 4, 7], [3, 5, 10], [4, 9, 13], [5, 10, 16], [6, 12, 19]])
+    assert pc["ok"] and -1 <= pc["top_pairs"][0]["partial_r"] <= 1
+    assert not an.partial_correlation([[1, 2], [2, 4]])["ok"]
+    mp = an.missingness_patterns([{"a": 1, "b": 2}, {"a": 1, "b": None}, {"a": None, "b": 2}])
+    assert mp["ok"] and abs(mp["complete_pct"] - 33.3) < 0.1
+    assert not an.missingness_patterns([])["ok"]
+    rp = an.rubin_pool([{"estimate": 1.0, "se": 0.2}, {"estimate": 1.2, "se": 0.25}, {"estimate": 0.9, "se": 0.22}])
+    assert rp["ok"] and rp["m"] == 3 and rp["ci95"][0] < rp["pooled_estimate"] < rp["ci95"][1]
+    assert not an.rubin_pool([{"estimate": 1.0, "se": 0.2}])["ok"]
+    sm = an.propensity_smd([{"age": 30}, {"age": 31}], [{"age": 50}, {"age": 52}])
+    assert sm["ok"] and sm["imbalanced"] == ["age"]
+    assert not an.propensity_smd([], [])["ok"]
+    cp = an.process_capability([10, 10.2, 9.8, 10.1, 9.9] * 5, 9, 11)
+    assert cp["ok"] and cp["cpk"] > 1.3 and cp["ppm_defects_est"] < 100
+    assert not an.process_capability([10] * 5, 9, 11)["ok"]
+    grr = [{"part": str(p), "rater": str(r), "values": [p + r * 0.1, p + r * 0.1 + 0.01, p + r * 0.1 - 0.01]}
+           for p in range(1, 6) for r in range(1, 4)]
+    gg = an.gauge_rr_summary(grr)
+    assert gg["ok"] and gg["pct_grr"] < 30 and gg["ndc"] >= 5
+    assert not an.gauge_rr_summary([{"part": "1", "rater": "1", "values": [1, 2]}])["ok"]
+    eff = [0.1, 0.2, 0.3, 0.15, 0.4, 0.25, 0.05, 0.5]
+    ses = [0.05, 0.06, 0.07, 0.05, 0.09, 0.08, 0.04, 0.1]
+    eg = an.egger_regression_test(eff, ses)
+    assert eg["ok"] and 0 <= eg["p_approx"] <= 1
+    assert not an.egger_regression_test([0.1], [0.1])["ok"]
+    bg = an.begg_mazumdar_test(eff, ses)
+    assert bg["ok"] and -1 <= bg["tau"] <= 1
+    assert not an.begg_mazumdar_test(eff, [0.0] * len(eff))["ok"]

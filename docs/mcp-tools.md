@@ -1,7 +1,7 @@
-# MCP 工具清单（273 个）
+# MCP 工具清单（293 个）
 
 > 本文档由 `scripts/gen_mcp_tools_doc.py` 从 `sciforge/server.py` 生成。
-> 静态扫描 `@mcp.tool()` 计 273 个，运行时 `mcp.list_tools()` 计 273 个，两侧一致；不一致时脚本报错退出。
+> 静态扫描 `@mcp.tool()` 计 293 个，运行时 `mcp.list_tools()` 计 293 个，两侧一致；不一致时脚本报错退出。
 > 重新生成：`python scripts/gen_mcp_tools_doc.py --write`
 
 ## 工具总表
@@ -272,15 +272,35 @@
 | 262 | `cronbach_alpha` | Cronbach's α：量表内部一致性（受试者×题项矩阵）。 | items | dict |
 | 263 | `cohens_kappa` | Cohen's κ：两评分者分类一致性（校正随机一致）。 | rater_a, rater_b | dict |
 | 264 | `icc_reliability` | ICC(2,1) 绝对一致：多评分者连续变量信度。 | subjects | dict |
-| 265 | `research_templates` | 列出内置科研模板（综述/实证/方法/复现/开题/预注册），含章节骨架与引导消息。 | （无） | dict |
-| 266 | `research_template` | 取单个科研模板的完整内容（章节骨架 + 引导消息）。 | id | dict |
-| 267 | `latex_outline` | 提取 LaTeX 源码的章节结构大纲（section/subsection/subsubsection，带行号）。 | tex | dict |
-| 268 | `bibtex_from_metadata` | 由文献元数据生成 BibTeX 条目（最小合法 @article/@misc，缺字段兜底）。 | title, doi, authors, year, venue | dict |
-| 269 | `review_prompt` | 生成「深度审稿」提示词：全文（>32k 截断）+ 本地双视角预分析，供 LLM 接续分析。 | text, claim_strength, detect_style | dict |
-| 270 | `session_search` | 跨会话搜索（桌面端本地会话库）：大小写不敏感匹配 user/assistant/tool 条目。 | query, limit | dict |
-| 271 | `lean_check` | Lean 4 形式化验证：对给出的 Lean 代码做真实编译校验，返回结构化诊断。 | code, timeout | dict |
-| 272 | `lean_scaffold` | 把定理的自然语言陈述转成 Lean 4 定理骨架（:= by sorry，供人工补证明）。 | statement, context | dict |
-| 273 | `lean_capable_disciplines` | 列出适用 Lean 4 形式化验证的学科（数学/计算机/逻辑/统计/运筹等）。 | （无） | dict |
+| 265 | `ar_yule_walker_forecast` | AR(p) Yule-Walker 拟合 + 多步预测。 | data, order, steps | dict |
+| 266 | `holt_linear_trend` | Holt 线性趋势双指数平滑：带趋势序列短期预测 + 区间。 | data, alpha, beta, steps | dict |
+| 267 | `ewma_control_chart` | EWMA 控制图：指数加权移动平均 + 控制限 + 越界点。 | data, lam, L | dict |
+| 268 | `cusum_control_chart` | CUSUM 控制图：累计和上下臂 + 报警点。 | data, k, h | dict |
+| 269 | `granger_causality_test` | Granger 因果 F 检验：x 是否改善 y 的预测。 | x, y, lag | dict |
+| 270 | `interrupted_time_series` | 中断时间序列（ITS）：干预水平跳变 + 斜率变化检验。 | pre, post | dict |
+| 271 | `two_level_effects` | 两水平全因子：主效应 + 两两交互效应（Yates 顺序响应）。 | factor_names, responses, levels | dict |
+| 272 | `rsm_quadratic_fit` | 响应面二次模型（2 因素）：系数 + R² + 驻点与曲面类型。 | x1, x2, y | dict |
+| 273 | `latin_square_generate` | 拉丁方设计生成（随机化行列与符号）。 | n, seed | dict |
+| 274 | `manova_oneway` | 单因素 MANOVA：Wilks Λ + Rao F 近似。 | groups, alpha | dict |
+| 275 | `mahalanobis_outliers` | 马氏距离离群检测（考虑协方差）+ 卡方近似 p。 | data, threshold | dict |
+| 276 | `pca_components` | PCA 幂迭代：前 k 主成分、方差解释率、载荷。 | data, k | dict |
+| 277 | `partial_correlation` | 偏相关矩阵（精度矩阵法）：控制其余变量后的两两相关。 | data, labels | dict |
+| 278 | `missingness_patterns` | 缺失模式表：按行缺失组合计数 + 列缺失率。 | data | dict |
+| 279 | `rubin_pool` | Rubin 合并规则：多重插补估计合并 + 总方差/FMI。 | estimates | dict |
+| 280 | `propensity_smd` | 协变量平衡：两组标准化均值差（SMD）。 | exposed, control | dict |
+| 281 | `process_capability` | 过程能力：Cp / Cpk / PPM 不合格率估计。 | data, lsl, usl | dict |
+| 282 | `gauge_rr_summary` | 测量系统 GRR 简化：重复性+再现性占总变异百分比 + ndc。 | data | dict |
+| 283 | `egger_regression_test` | Egger 回归检验：漏斗图不对称（发表偏倚）。 | effects, ses | dict |
+| 284 | `begg_mazumdar_test` | Begg-Mazumdar 秩相关检验（Kendall τ）：发表偏倚。 | effects, ses | dict |
+| 285 | `research_templates` | 列出内置科研模板（综述/实证/方法/复现/开题/预注册），含章节骨架与引导消息。 | （无） | dict |
+| 286 | `research_template` | 取单个科研模板的完整内容（章节骨架 + 引导消息）。 | id | dict |
+| 287 | `latex_outline` | 提取 LaTeX 源码的章节结构大纲（section/subsection/subsubsection，带行号）。 | tex | dict |
+| 288 | `bibtex_from_metadata` | 由文献元数据生成 BibTeX 条目（最小合法 @article/@misc，缺字段兜底）。 | title, doi, authors, year, venue | dict |
+| 289 | `review_prompt` | 生成「深度审稿」提示词：全文（>32k 截断）+ 本地双视角预分析，供 LLM 接续分析。 | text, claim_strength, detect_style | dict |
+| 290 | `session_search` | 跨会话搜索（桌面端本地会话库）：大小写不敏感匹配 user/assistant/tool 条目。 | query, limit | dict |
+| 291 | `lean_check` | Lean 4 形式化验证：对给出的 Lean 代码做真实编译校验，返回结构化诊断。 | code, timeout | dict |
+| 292 | `lean_scaffold` | 把定理的自然语言陈述转成 Lean 4 定理骨架（:= by sorry，供人工补证明）。 | statement, context | dict |
+| 293 | `lean_capable_disciplines` | 列出适用 Lean 4 形式化验证的学科（数学/计算机/逻辑/统计/运筹等）。 | （无） | dict |
 
 ## 复现闭环（2）
 
@@ -2328,6 +2348,138 @@ ICC(2,1) 绝对一致：多评分者连续变量信度。
 
 Args: subjects: list Returns: dict：见实现说明。
 
+## 过程控制与预测（6）
+
+### `ar_yule_walker_forecast(data: list, order: int = ..., steps: int = ...)`
+
+AR(p) Yule-Walker 拟合 + 多步预测。
+
+Args: data: list order: int = 2 steps: int = 5 Returns: dict：见实现说明。
+
+### `holt_linear_trend(data: list, alpha: float = ..., beta: float = ..., steps: int = ...)`
+
+Holt 线性趋势双指数平滑：带趋势序列短期预测 + 区间。
+
+Args: data: list alpha: float = 0.3 beta: float = 0.1 steps: int = 5 Returns: dict：见实现说明。
+
+### `ewma_control_chart(data: list, lam: float = ..., L: float = ...)`
+
+EWMA 控制图：指数加权移动平均 + 控制限 + 越界点。
+
+Args: data: list lam: float = 0.2 L: float = 3.0 Returns: dict：见实现说明。
+
+### `cusum_control_chart(data: list, k: float = ..., h: float = ...)`
+
+CUSUM 控制图：累计和上下臂 + 报警点。
+
+Args: data: list k: float = 0.5 h: float = 5.0 Returns: dict：见实现说明。
+
+### `granger_causality_test(x: list, y: list, lag: int = ...)`
+
+Granger 因果 F 检验：x 是否改善 y 的预测。
+
+Args: x: list y: list lag: int = 2 Returns: dict：见实现说明。
+
+### `interrupted_time_series(pre: list, post: list)`
+
+中断时间序列（ITS）：干预水平跳变 + 斜率变化检验。
+
+Args: pre: list post: list Returns: dict：见实现说明。
+
+## 实验设计进阶（3）
+
+### `two_level_effects(factor_names: list, responses: list, levels: list = ...)`
+
+两水平全因子：主效应 + 两两交互效应（Yates 顺序响应）。
+
+Args: factor_names: list responses: list levels: list = None Returns: dict：见实现说明。
+
+### `rsm_quadratic_fit(x1: list, x2: list, y: list)`
+
+响应面二次模型（2 因素）：系数 + R² + 驻点与曲面类型。
+
+Args: x1: list x2: list y: list Returns: dict：见实现说明。
+
+### `latin_square_generate(n: int = ..., seed: int = ...)`
+
+拉丁方设计生成（随机化行列与符号）。
+
+Args: n: int = 4 seed: int = 42 Returns: dict：见实现说明。
+
+## 多变量分析（4）
+
+### `manova_oneway(groups: dict, alpha: float = ...)`
+
+单因素 MANOVA：Wilks Λ + Rao F 近似。
+
+Args: groups: dict alpha: float = 0.05 Returns: dict：见实现说明。
+
+### `mahalanobis_outliers(data: list, threshold: float = ...)`
+
+马氏距离离群检测（考虑协方差）+ 卡方近似 p。
+
+Args: data: list threshold: float = 3.5 Returns: dict：见实现说明。
+
+### `pca_components(data: list, k: int = ...)`
+
+PCA 幂迭代：前 k 主成分、方差解释率、载荷。
+
+Args: data: list k: int = 2 Returns: dict：见实现说明。
+
+### `partial_correlation(data: list, labels: list = ...)`
+
+偏相关矩阵（精度矩阵法）：控制其余变量后的两两相关。
+
+Args: data: list labels: list = None Returns: dict：见实现说明。
+
+## 缺失与因果推断（3）
+
+### `missingness_patterns(data: list)`
+
+缺失模式表：按行缺失组合计数 + 列缺失率。
+
+Args: data: list Returns: dict：见实现说明。
+
+### `rubin_pool(estimates: list)`
+
+Rubin 合并规则：多重插补估计合并 + 总方差/FMI。
+
+Args: estimates: list Returns: dict：见实现说明。
+
+### `propensity_smd(exposed: list, control: list)`
+
+协变量平衡：两组标准化均值差（SMD）。
+
+Args: exposed: list control: list Returns: dict：见实现说明。
+
+## 质量与测量（2）
+
+### `process_capability(data: list, lsl: float = ..., usl: float = ...)`
+
+过程能力：Cp / Cpk / PPM 不合格率估计。
+
+Args: data: list lsl: float = None usl: float = None Returns: dict：见实现说明。
+
+### `gauge_rr_summary(data: list)`
+
+测量系统 GRR 简化：重复性+再现性占总变异百分比 + ndc。
+
+Args: data: list Returns: dict：见实现说明。
+
+## 发表偏倚检测（2）
+
+### `egger_regression_test(effects: list, ses: list)`
+
+Egger 回归检验：漏斗图不对称（发表偏倚）。
+
+Args: effects: list ses: list Returns: dict：见实现说明。
+
+### `begg_mazumdar_test(effects: list, ses: list)`
+
+Begg-Mazumdar 秩相关检验（Kendall τ）：发表偏倚。
+
+Args: effects: list ses: list Returns: dict：见实现说明。
+
 ## 写作质检（4）
 
 ### `keyword_extract(text: str, top_n: int = ...)`
@@ -2428,5 +2580,5 @@ Returns: dict：{ok, planned, written, missing_sections, extra_sections, coverag
 import asyncio
 from sciforge.server import mcp
 tools = asyncio.run(mcp.list_tools())
-assert len(tools) == 273
+assert len(tools) == 293
 ```
