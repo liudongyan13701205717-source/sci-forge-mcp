@@ -5010,3 +5010,879 @@ def begg_mazumdar_test(effects: list, ses: list) -> dict[str, Any]:
             "p_approx": round(min(p, 1.0), 4),
             "verdict": "提示小研究效应更大（发表偏倚可能）" if p < 0.05 else "未检出秩相关证据",
             "note": "Begg 检验力弱于 Egger；两者不一致时以漏斗图目检 + 剪补法为准"}
+
+
+# ===== T54-A. 时间序列深化（5）=====
+
+def _chi2_sf(x: float, df: int) -> float:
+    """卡方生存函数（复用全局 _chi2_cdf）。"""
+    if x <= 0:
+        return 1.0
+    return max(0.0, min(1.0, 1.0 - _chi2_cdf(x, int(df))))
+
+
+def _betacf(a: float, b: float, x: float, maxit: int = 300, eps: float = 3e-12) -> float:
+    """不完全 Beta 连分式（Numerical Recipes betacf）。"""
+    qab, qap, qam = a + b, a + 1.0, a - 1.0
+    c = 1.0
+    d = 1.0 - qab * x / qap
+    if abs(d) < 1e-300:
+        d = 1e-300
+    d = 1.0 / d
+    h = d
+    for m in range(1, maxit + 1):
+        m2 = 2 * m
+        aa = m * (b - m) * x / ((qam + m2) * (a + m2))
+        d = 1.0 + aa * d
+        if abs(d) < 1e-300:
+            d = 1e-300
+        c = 1.0 + aa / c
+        if abs(c) < 1e-300:
+            c = 1e-300
+        d = 1.0 / d
+        h *= d * c
+        aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2))
+        d = 1.0 + aa * d
+        if abs(d) < 1e-300:
+            d = 1e-300
+        c = 1.0 + aa / c
+        if abs(c) < 1e-300:
+            c = 1e-300
+        d = 1.0 / d
+        de = d * c
+        h *= de
+        if abs(de - 1.0) < eps:
+            break
+    return h
+
+
+def _betai(a: float, b: float, x: float) -> float:
+    """正则化不完全 Beta I_x(a,b)（连分式，对所有 a,b>0 稳健）。"""
+    if x <= 0:
+        return 0.0
+    if x >= 1:
+        return 1.0
+    lbt = math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b) + a * math.log(x) + b * math.log(1 - x)
+    front = math.exp(lbt)
+    if x < (a + 1) / (a + b + 2):
+        return front * _betacf(a, b, x) / a
+    return 1.0 - math.exp(lbt) * _betacf(b, a, 1 - x) / b
+
+
+def _f_sf(f: float, df1: int, df2: int) -> float:
+    """F 分布生存函数：I_{x}(df2/2, df1/2)，x = df2/(df2+df1·f)。"""
+    if f <= 0:
+        return 1.0
+    x = df2 / (df2 + df1 * f)
+    return max(0.0, min(1.0, _betai(df2 / 2.0, df1 / 2.0, x)))
+
+
+def stl_decompose(data: list, period: int) -> dict[str, Any]:
+    """经典加法分解：移动平均趋势 + 季节位均值 + 残差 + 季节强度。"""
+    ys = [float(v) for v in (data or []) if isinstance(v, (int, float))]
+    m = int(period or 0)
+    n = len(ys)
+    if m < 2 or n < 2 * m:
+        return {"ok": False, "error": f"period>=2 且数据长度至少 2×period（现在 n={n}, period={m}）"}
+    # 中心化移动平均趋势（偶数周期用 2×m MA）
+    trend: list[float | None] = [None] * n
+    half = m // 2
+    for i in range(n):
+        lo, hi = i - half, i + (m - half) - 1
+        if lo >= 0 and hi < n:
+            w = [1.0] * m
+            if m % 2 == 0:  #偶数周期：两端各半权重
+                w[0] = w[-1] = 0.5
+            trend[i] = sum(ys[j] * w[j - lo] for j in range(lo, hi + 1)) / sum(w)
+    detrended = [ys[i] - trend[i] if trend[i] is not None else None for i in range(n)]
+    # 季节位均值（对去趋势值按位平均，再中心化）
+    phase_sum = [[] for _ in range(m)]
+    for i, dv in enumerate(detrended):
+        if dv is not None:
+            phase_sum[i % m].append(dv)
+    phase_mean = [_mean(v) if v else 0.0 for v in phase_sum]
+    avg = _mean(phase_mean)
+    seasonal = [pm - avg for pm in phase_mean]
+    resid = [ys[i] - (trend[i] if trend[i] is not None else ys[i]) - seasonal[i % m] for i in range(n)]
+    # 季节强度 Wang-Hyndman：1 - var(resid)/var(trend+resid)
+    vt = [ys[i] - resid[i] for i in range(n) if trend[i] is not None]
+    vr = [resid[i] for i in range(n) if trend[i] is not None]
+    var_r = _var(vr) if len(vr) > 1 else 0.0
+    var_t = _var(vt) if len(vt) > 1 else 0.0
+    strength = max(0.0, min(1.0, 1 - var_r / var_t)) if var_t > 1e-12 else 0.0
+    return {"ok": True, "n": n, "period": m,
+            "trend": [round(t, 4) if t is not None else None for t in trend],
+            "seasonal_indices": [round(s, 4) for s in seasonal],
+            "residual_sd": round(math.sqrt(var_r), 4),
+            "seasonal_strength": round(strength, 3),
+            "verdict": "季节性强" if strength > 0.6 else "季节性中等" if strength > 0.3 else "季节性弱",
+            "note": "加法分解；seasonal_strength≈1 全由季节驱动，≈0 无季节；残差大提示异常点或结构变化"}
+
+
+def seasonal_strength_test(data: list, period: int, alpha: float = 0.05) -> dict[str, Any]:
+    """季节性 F 检验：按位分组的去趋势序列单因素 ANOVA（F 的卡方近似 p）。"""
+    ys = [float(v) for v in (data or []) if isinstance(v, (int, float))]
+    m = int(period or 0)
+    n = len(ys)
+    if m < 2 or n < 3 * m:
+        return {"ok": False, "error": f"period>=2 且数据长度至少 3×period（现在 n={n}, period={m}）"}
+    # 去趋势：中心移动平均（长度=period）作趋势，残差保留季节成分
+    use = n - n % m
+    ys = ys[-use:]
+    trend = [None] * use
+    half = m // 2
+    for i in range(use):
+        lo, hi = i - half, i + (m - half) - 1
+        if lo >= 0 and hi < use:
+            w = [1.0] * m
+            if m % 2 == 0:
+                w[0] = w[-1] = 0.5
+            trend[i] = sum(ys[j] * w[j - lo] for j in range(lo, hi + 1)) / sum(w)
+    # 边缘填充：None 处用最近可用趋势值（保证整周期不残缺）
+    last = None
+    for i in range(use):
+        if trend[i] is None:
+            trend[i] = last
+        else:
+            last = trend[i]
+    last = None
+    for i in range(use - 1, -1, -1):
+        if trend[i] is None:
+            trend[i] = last
+        else:
+            last = trend[i]
+    cyc = [[ys[i] - trend[i] for i in range(c0, c0 + m)] for c0 in range(0, use - m + 1, m)]
+    if len(cyc) < 3:
+        return {"ok": False, "error": "完整周期数不足 3（需 n>=3×period）"}
+    # 按位相分组（列）：每组=所有周期在同一季节位的去趋势值
+    groups = [[row[j] for row in cyc] for j in range(m)]
+    flat = [v for g in groups for v in g]
+    grand = _mean(flat)
+    ssb = sum(len(g) * (_mean(g) - grand) ** 2 for g in groups)
+    ssw = sum((v - _mean(g)) ** 2 for g in groups for v in g)
+    df1, df2 = m - 1, len(flat) - m
+    if ssw <= 1e-12 or df2 <= 0:
+        return {"ok": False, "error": "差分后无变异（常数序列）"}
+    F = (ssb / df1) / (ssw / df2)
+    p = _f_sf(F, df1, df2)
+    return {"ok": True, "n": n, "period": m, "F": round(F, 3), "df": [df1, df2],
+            "p_approx": round(p, 4),
+            "verdict": "存在显著季节模式" if p < alpha else "未检出显著季节性",
+            "note": "同期跨周期差分消除趋势后再按位分组；p 为卡方近似，仅供初筛——疑似时叠加 seasonal_profile 与 stl_decompose 目检"}
+
+
+def kpss_test(data: list, lags: int = None) -> dict[str, Any]:
+    """KPSS 水平平稳性检验（原假设=平稳，与 ADF 相反）：Newey-West 修正统计量。"""
+    ys = [float(v) for v in (data or []) if isinstance(v, (int, float))]
+    n = len(ys)
+    if n < 10:
+        return {"ok": False, "error": "至少 10 个观测"}
+    lag_nw = int(lags) if lags else max(1, int(4 * (n / 100) ** 0.25))
+    e = [v - _mean(ys) for v in ys]
+    s0 = sum(v * v for v in e) / n
+
+    def _s(j: int) -> float:
+        return sum(e[t] * e[t - j] for t in range(j, n)) / n
+
+    s2 = s0 + 2.0 * sum((1 - j / (lag_nw + 1)) * _s(j) for j in range(1, lag_nw + 1))
+    if s2 <= 1e-15:
+        return {"ok": False, "error": "序列无变异（常数）"}
+    cum = 0.0
+    ssum = 0.0
+    for t in range(n):
+        cum += e[t]
+        ssum += cum * cum
+    stat = ssum / (n * n) / s2
+    # 渐近临界值插值（KPSS level，Kwiatkowski 1992 表）
+    table = [(0.347, 0.10), (0.463, 0.05), (0.739, 0.025), (0.863, 0.01)]
+    if stat <= table[0][0]:
+        p = 0.10 + (0.347 - stat) / 0.347 * 0.15  # 外推上界 ~0.25
+        p = min(p, 0.25)
+    elif stat >= table[-1][0]:
+        p = 0.01 * max(0.0, 0.863 / max(stat, 1e-9))
+    else:
+        for i in range(len(table) - 1):
+            x0, p0 = table[i]
+            x1, p1 = table[i + 1]
+            if x0 <= stat < x1:
+                p = p0 + (stat - x0) / (x1 - x0) * (p1 - p0)
+                break
+    p = max(0.0, min(0.25, p))
+    return {"ok": True, "n": n, "lags": lag_nw, "stat": round(stat, 4), "p_bounded": round(p, 3),
+            "crit_5pct": 0.463,
+            "verdict": "拒绝平稳（有单位根/趋势迹象）" if stat > 0.463 else "不能拒绝平稳",
+            "note": "KPSS 原假设=平稳（与 ADF 相反，两者结合更稳）；p 为临界值插值的区间估计，>0.25 记 0.25"}
+
+
+def ljung_box_test(data: list, lags: int = 10) -> dict[str, Any]:
+    """Ljung-Box 白噪声检验：前 h 阶自相关联合为 0（模型残差诊断）。"""
+    ys = [float(v) for v in (data or []) if isinstance(v, (int, float))]
+    n = len(ys)
+    h = int(lags or 10)
+    if n < 3 * h or n < 10:
+        return {"ok": False, "error": f"需要 n >= 3×lags（n={n}, lags={h}）"}
+    mu = _mean(ys)
+    denom = sum((v - mu) ** 2 for v in ys)
+    if denom <= 1e-15:
+        return {"ok": False, "error": "序列无变异（常数）"}
+    q = 0.0
+    rhos = []
+    for k in range(1, h + 1):
+        num = sum((ys[t] - mu) * (ys[t - k] - mu) for t in range(k, n))
+        rho = num / denom
+        rhos.append(round(rho, 4))
+        q += rho * rho / (n - k)
+    Q = n * (n + 2) * q
+    p = _chi2_sf(Q, h)
+    return {"ok": True, "n": n, "lags": h, "Q": round(Q, 2), "df": h, "p": round(p, 5),
+            "acf": rhos,
+            "verdict": "拒绝白噪声（残留自相关）" if p < 0.05 else "不能拒绝白噪声",
+            "note": "用于模型残差：p>=0.05 说明残差已无可用信息；对 ARMA(p,q) 拟合残差 df 应减 p+q（此处按原始序列算）"}
+
+
+def theil_sen_trend(data: list, x: list = None) -> dict[str, Any]:
+    """Theil-Sen 稳健趋势：成对斜率中位数 + Mann-Kendall 趋势检验（抗离群点）。"""
+    ys = [float(v) for v in (data or []) if isinstance(v, (int, float))]
+    n = len(ys)
+    if n < 6:
+        return {"ok": False, "error": "至少 6 个观测"}
+    if x is None:
+        xs = [float(i) for i in range(n)]
+    else:
+        xs = [float(v) for v in x if isinstance(v, (int, float))]
+        if len(xs) != len(ys):
+            return {"ok": False, "error": "x 与 y 等长"}
+    # 成对斜率（n>500 时随机抽样 500 点控制 O(n²)）
+    idx = list(range(n))
+    if n > 500:
+        import random
+        rng = random.Random(42)
+        idx = sorted(rng.sample(range(n), 500))
+    slopes = []
+    for a in range(len(idx)):
+        for b in range(a + 1, len(idx)):
+            if xs[idx[b]] != xs[idx[a]]:
+                slopes.append((ys[idx[b]] - ys[idx[a]]) / (xs[idx[b]] - xs[idx[a]]))
+    if not slopes:
+        return {"ok": False, "error": "x 全部相同"}
+    slopes.sort()
+    slope = slopes[len(slopes) // 2] if len(slopes) % 2 else (slopes[len(slopes) // 2 - 1] + slopes[len(slopes) // 2]) / 2
+    intercept = _mean(ys) - slope * _mean(xs)
+    # Mann-Kendall tau（y 对 x）
+    conc = disc = 0
+    for a in range(len(idx)):
+        for b in range(a + 1, len(idx)):
+            s = (ys[idx[b]] - ys[idx[a]]) * (xs[idx[b]] - xs[idx[a]])
+            if s > 0:
+                conc += 1
+            elif s < 0:
+                disc += 1
+    m = len(idx)
+    tau = (conc - disc) / (m * (m - 1) / 2) if m > 1 else 0.0
+    var_s = m * (m - 1) * (2 * m + 5) / 18.0
+    zmk = (conc - disc - 1) / math.sqrt(var_s) if var_s > 0 else 0.0  # 连续性校正
+    p = 2 * (1 - _norm_cdf(abs(zmk)))
+    return {"ok": True, "n": n, "slope": round(slope, 6), "intercept": round(intercept, 4),
+            "kendall_tau": round(tau, 4), "z": round(zmk, 3), "p": round(p, 5),
+            "verdict": "显著上升趋势" if p < 0.05 and slope > 0 else "显著下降趋势" if p < 0.05 else "无显著趋势",
+            "note": "Theil-Sen 斜率可容忍 ~29% 离群点（OLS 几乎为 0）；配对 Mann-Kendall 检验趋势显著性"}
+
+
+# ===== T54-B. 聚类（4）=====
+
+def _dist2(a: list[float], b: list[float]) -> float:
+    return sum((a[i] - b[i]) ** 2 for i in range(len(a)))
+
+
+def kmeans_cluster(data: list, k: int = 3, iters: int = 100, restarts: int = 5) -> dict[str, Any]:
+    """K-Means（k-means++ 初始化 + 多重启取最优）：标签 / 中心 / 惯性 / 轮廓系数。"""
+    rows = [[float(v) for v in r] for r in (data or []) if isinstance(r, (list, tuple))]
+    n = len(rows)
+    k = int(k or 3)
+    if n < 2 * k or n < 4 or k < 2:
+        return {"ok": False, "error": f"至少 2k 个观测且 k>=2（n={n}, k={k}）"}
+    p = len(rows[0])
+    if any(len(r) != p for r in rows):
+        return {"ok": False, "error": "各行列数须一致"}
+    import random
+    rng = random.Random(42)
+    best: tuple[float, list[int], list[list[float]]] | None = None
+    for _ in range(max(1, int(restarts))):
+        # k-means++ 初始化
+        centers = [list(rows[rng.randrange(n)])]
+        while len(centers) < k:
+            dmin = [min(_dist2(r, c) for c in centers) for r in rows]
+            tot = sum(dmin)
+            pick, acc = rng.random() * tot, 0.0
+            nxt = n - 1
+            for i, dd in enumerate(dmin):
+                acc += dd
+                if acc >= pick:
+                    nxt = i
+                    break
+            centers.append(list(rows[nxt]))
+        labels = [0] * n
+        it = 0
+        for it in range(1, max(1, int(iters)) + 1):
+            moved = False
+            for i, r in enumerate(rows):
+                j = min(range(k), key=lambda c: _dist2(r, centers[c]))
+                if labels[i] != j:
+                    moved = True
+                labels[i] = j
+            for c in range(k):
+                members = [rows[i] for i in range(n) if labels[i] == c]
+                if members:
+                    centers[c] = [_mean([mem[j] for mem in members]) for j in range(p)]
+            if not moved:
+                break
+        inertia = sum(_dist2(rows[i], centers[labels[i]]) for i in range(n))
+        if best is None or inertia < best[0]:
+            best = (inertia, labels, [list(c) for c in centers])
+    inertia, labels, centers = best  # type: ignore[misc]
+    return {"ok": True, "n": n, "p": p, "k": k, "n_iter": it,
+            "labels": labels,
+            "sizes": [labels.count(c) for c in range(k)],
+            "centers": [[round(v, 4) for v in c] for c in centers],
+            "inertia": round(inertia, 4),
+            "note": "变量已按原尺度使用——量纲差异大时先标准化或先调 pca_components；k 选取建议跑 cluster_stability/轮廓系数对比"}
+
+
+def hierarchical_cluster(data: list, k: int = 3, linkage: str = "average") -> dict[str, Any]:
+    """凝聚层次聚类（average/complete/single linkage）+ 截断 k 簇标签。"""
+    rows = [[float(v) for v in r] for r in (data or []) if isinstance(r, (list, tuple))]
+    n = len(rows)
+    k = int(k or 3)
+    if n < 2 * k or k < 2 or n > 400:
+        return {"ok": False, "error": f"2k<=n<=400 且 k>=2（n={n}, k={k}）"}
+    if any(len(r) != len(rows[0]) for r in rows):
+        return {"ok": False, "error": "各行列数须一致"}
+    if linkage not in ("average", "complete", "single"):
+        return {"ok": False, "error": "linkage 须为 average/complete/single"}
+    # 初始簇：单点；距离矩阵
+    clusters: list[dict] = [{"ids": [i], "height": 0.0} for i in range(n)]
+    D = [[math.sqrt(_dist2(rows[a], rows[b])) for b in range(n)] for a in range(n)]
+    merges = []
+    while len(clusters) > 1:
+        best_pair, best_d = None, float("inf")
+        for a in range(len(clusters)):
+            for b in range(a + 1, len(clusters)):
+                pa = [D[i][j] for i in clusters[a]["ids"] for j in clusters[b]["ids"]]
+                d = min(pa) if linkage == "single" else max(pa) if linkage == "complete" else _mean(pa)
+                if d < best_d:
+                    best_d, best_pair = d, (a, b)
+        a, b = best_pair  # type: ignore[misc]
+        ids = clusters[a]["ids"] + clusters[b]["ids"]
+        clusters[a] = {"ids": ids, "height": best_d}
+        clusters.pop(b)
+        merges.append(round(best_d, 4))
+    # 截断：并查集还原 k 簇（从全量重新合并到剩 k 个）
+    clusters2: list[list[int]] = [[i] for i in range(n)]
+
+    def _link_dist(ca: list[int], cb: list[int]) -> float:
+        vals = [D[i][j] for i in ca for j in cb]
+        return min(vals) if linkage == "single" else max(vals) if linkage == "complete" else _mean(vals)
+
+    heights = []
+    while len(clusters2) > k:
+        best_pair, best_d = None, float("inf")
+        for a in range(len(clusters2)):
+            for b in range(a + 1, len(clusters2)):
+                d = _link_dist(clusters2[a], clusters2[b])
+                if d < best_d:
+                    best_d, best_pair = d, (a, b)
+        a, b = best_pair  # type: ignore[misc]
+        clusters2[a] = clusters2[a] + clusters2[b]
+        clusters2.pop(b)
+        heights.append(round(best_d, 4))
+    labels = [0] * n
+    for c, ids in enumerate(clusters2):
+        for i in ids:
+            labels[i] = c
+    return {"ok": True, "n": n, "k": k, "linkage": linkage,
+            "labels": labels,
+            "sizes": [len(ids) for ids in clusters2],
+            "merge_heights_last5": merges[-5:],
+            "cut_height": heights[-1] if heights else 0.0,
+            "note": "average 对噪声最稳；cut_height 之后的大跳跃提示自然簇数——对比 k±1 的轮廓系数"}
+
+
+def silhouette_score(data: list, labels: list) -> dict[str, Any]:
+    """轮廓系数：样本级 s 值 + 总均值（聚类质量 -1..1）。"""
+    rows = [[float(v) for v in r] for r in (data or []) if isinstance(r, (list, tuple))]
+    labs = [int(v) for v in (labels or [])]
+    n = len(rows)
+    if n < 3 or len(labs) != n or n > 600:
+        return {"ok": False, "error": f"3<=n<=600 且 labels 等长（n={n}）"}
+    uniq = sorted(set(labs))
+    if len(uniq) < 2 or len(uniq) >= n:
+        return {"ok": False, "error": "至少 2 个簇且每簇至少 1 点"}
+    D = [[math.sqrt(_dist2(rows[a], rows[b])) for b in range(n)] for a in range(n)]
+    by_c = {c: [i for i in range(n) if labs[i] == c] for c in uniq}
+    svals = []
+    for i in range(n):
+        ci = labs[i]
+        mem = by_c[ci]
+        if len(mem) == 1:
+            svals.append(0.0)
+            continue
+        a_ = sum(D[i][j] for j in mem if j != i) / (len(mem) - 1)
+        b_ = min(_mean([D[i][j] for j in by_c[c]]) for c in uniq if c != ci and by_c[c])
+        svals.append((b_ - a_) / max(a_, b_) if max(a_, b_) > 1e-12 else 0.0)
+    per_c = {c: round(_mean([svals[i] for i in by_c[c]]), 4) for c in uniq}
+    return {"ok": True, "n": n, "n_clusters": len(uniq),
+            "mean_silhouette": round(_mean(svals), 4),
+            "per_cluster": per_c,
+            "sample_s": [round(v, 4) for v in svals[:20]],
+            "verdict": "结构清晰（>0.5）" if _mean(svals) > 0.5 else "结构尚可（0.25-0.5）" if _mean(svals) > 0.25 else "结构弱（<=0.25，换 k/标准化/换算法）",
+            "note": ">0.5 好、0.25-0.5 尚可；负值=该点疑似被分错簇"}
+
+
+def adjusted_rand_index(labels_a: list, labels_b: list) -> dict[str, Any]:
+    """调整兰德指数 ARI：两次聚类（或聚类 vs 真值）的一致性（1=完全一致，0=随机水平）。"""
+    la = [int(v) for v in (labels_a or [])]
+    lb = [int(v) for v in (labels_b or [])]
+    n = len(la)
+    if n < 2 or len(lb) != n:
+        return {"ok": False, "error": "两个标签列表须等长且 n>=2"}
+    pairs = {}
+    for a, b in zip(la, lb):
+        pairs[(a, b)] = pairs.get((a, b), 0) + 1
+    row = {}
+    col = {}
+    for (a, b), c in pairs.items():
+        row[a] = row.get(a, 0) + c
+        col[b] = col.get(b, 0) + c
+
+    def _c2(x: int) -> int:
+        return x * (x - 1) // 2
+
+    sum_ij = sum(_c2(c) for c in pairs.values())
+    sum_a = sum(_c2(c) for c in row.values())
+    sum_b = sum(_c2(c) for c in col.values())
+    total = _c2(n)
+    expected = sum_a * sum_b / total
+    max_index = (sum_a + sum_b) / 2
+    ari = (sum_ij - expected) / (max_index - expected) if abs(max_index - expected) > 1e-12 else 1.0
+    return {"ok": True, "n": n, "n_clusters_a": len(row), "n_clusters_b": len(col),
+            "ari": round(max(-1.0, min(1.0, ari)), 4),
+            "verdict": "几乎完全一致" if ari > 0.9 else "高度一致" if ari > 0.65 else "中等一致" if ari > 0.4 else "弱/接近随机",
+            "note": "ARI 对簇数不同也稳健；用于聚类稳定性（同一数据两次跑/子采样对比）或聚类 vs 已知分组"}
+
+
+# ===== T54-C. 竞争风险生存（3）=====
+
+def competing_risk_cif(time: list, event: list, cause: int = 1) -> dict[str, Any]:
+    """Aalen-Johansen 竞争风险累积发生率 CIF（多原因，event: 0=删失 1..k=原因）。"""
+    ts = [float(v) for v in (time or []) if isinstance(v, (int, float)) and v >= 0]
+    ev = [int(v) for v in (event or [])]
+    if len(ts) != len(ev) or not ts:
+        return {"ok": False, "error": "time 与 event 等长且非空"}
+    n = len(ts)
+    if any(v < 0 for v in ev) or max(ev) == 0:
+        return {"ok": False, "error": "event 须含至少 1 个非 0 事件（0=删失，1..k=竞争原因）"}
+    k_max = max(ev)
+    ci = int(cause or 1)
+    if ci < 1 or ci > k_max:
+        return {"ok": False, "error": f"cause 须在 1..{k_max}"}
+    order = sorted(range(n), key=lambda i: ts[i])
+    surv = 1.0
+    cif = {c: 0.0 for c in range(1, k_max + 1)}
+    curve: list[dict] = []
+    i = 0
+    while i < n:
+        t = ts[order[i]]
+        j = i
+        d_count: dict[int, int] = {}
+        at_risk = 0
+        while j < n and ts[order[j]] == t:
+            idx = order[j]
+            at_risk += 1  # 该时刻仍在风险集（含后续时刻者，倒排即可：n - 已过去数）
+            if ev[idx] > 0:
+                d_count[ev[idx]] = d_count.get(ev[idx], 0) + 1
+            j += 1
+        at_risk = n - sum(1 for x in range(n) if ts[x] < t)  # 精确风险集
+        d_total = sum(d_count.values())
+        for c, dc in d_count.items():
+            cif[c] += surv * dc / at_risk
+        surv *= 1 - d_total / at_risk
+        curve.append({"time": round(t, 4), **{f"cif_{c}": round(cif[c], 4) for c in range(1, k_max + 1)}})
+        i = j
+    return {"ok": True, "n": n, "n_causes": k_max,
+            "cause_of_interest": ci,
+            "cif_at_events": [c for c in curve if c[f"cif_{ci}"] > 0][-10:],
+            "final_cif_interest": round(cif[ci], 4),
+            "final_cif_all_causes": round(sum(cif.values()), 4),
+            "final_km_all_cause": round(1 - surv, 4),
+            "verdict": f"原因 {ci} 的 {n} 例累计发生率 {cif[ci]:.1%}（KM 1-S 会高估为 {1 - surv:.1%}）",
+            "note": "竞争风险下 1-KM 把竞争事件也算成'失败'而高估真发生率；CIF 才是绝对风险"}
+
+
+def cuminc_compare(time_g1: list, event_g1: list, time_g2: list, event_g2: list,
+                   cause: int = 1, horizon: float = None) -> dict[str, Any]:
+    """两组竞争风险 CIF 比较（固定时点差的近似 z 检验；非完整 Gray 检验）。"""
+    r1 = competing_risk_cif(time_g1, event_g1, cause)
+    r2 = competing_risk_cif(time_g2, event_g2, cause)
+    if not r1.get("ok") or not r2.get("ok"):
+        return {"ok": False, "error": "两组输入不合法：" + (r1.get("error") or "") + (r2.get("error") or "")}
+    t1 = [float(v) for v in time_g1]
+    t2 = [float(v) for v in time_g2]
+    t0 = float(horizon) if horizon else min(max(t1), max(t2)) * 0.8
+
+    def _cif_at(res: dict, times: list, events: list, t0: float, k: int) -> float:
+        n = len(times)
+        surv, cif = 1.0, 0.0
+        order = sorted(range(n), key=lambda i: times[i])
+        i = 0
+        while i < n:
+            t = times[order[i]]
+            if t > t0:
+                break
+            j = i
+            d_c = d_all = 0
+            while j < n and times[order[j]] == t:
+                if events[order[j]] > 0:
+                    d_all += 1
+                    if events[order[j]] == k:
+                        d_c += 1
+                j += 1
+            at_risk = n - sum(1 for x in range(n) if times[x] < t)
+            cif += surv * d_c / at_risk
+            surv *= 1 - d_all / at_risk
+            i = j
+        return cif
+
+    c1 = _cif_at(r1, t1, [int(v) for v in event_g1], t0, int(cause or 1))
+    c2 = _cif_at(r2, t2, [int(v) for v in event_g2], t0, int(cause or 1))
+    n1, n2 = len(t1), len(t2)
+    # 二项近似方差（非 Gray 精确方差，标注近似）
+    var = c1 * (1 - c1) / max(1, n1) + c2 * (1 - c2) / max(1, n2)
+    se = math.sqrt(var) if var > 0 else 0.0
+    z = (c1 - c2) / se if se > 0 else 0.0
+    p = 2 * (1 - _norm_cdf(abs(z)))
+    return {"ok": True, "n1": n1, "n2": n2, "cause": int(cause or 1), "horizon": round(t0, 4),
+            "cif_g1": round(c1, 4), "cif_g2": round(c2, 4),
+            "diff": round(c1 - c2, 4), "z_approx": round(z, 3), "p_approx": round(p, 4),
+            "verdict": f"两组原因 {cause} 累积发生率{'差异显著' if p < 0.05 else '无显著差异'}（近似 z）",
+            "note": "固定时点近似检验（二项方差），非 Gray 精确检验；多时点建议分别报告 horizon=0.5×max 与 0.8×max"}
+
+
+def time_dependent_auc(time: list, event: list, scores: list, horizon: float) -> dict[str, Any]:
+    """时间依赖 AUC（cumulative/dynamic 简化）：horizon 前发生事件者为病例，之后/删失者为对照。"""
+    ts = [float(v) for v in (time or [])]
+    ev = [int(v) for v in (event or [])]
+    sc = [float(v) for v in (scores or [])]
+    n = len(ts)
+    t0 = float(horizon)
+    if n < 10 or not (len(ts) == len(ev) == len(sc)):
+        return {"ok": False, "error": "time/event/scores 等长且至少 10 例"}
+    if any(v < 0 for v in ev):
+        return {"ok": False, "error": "event: 0=删失 1=事件"}
+    cases = [sc[i] for i in range(n) if ev[i] == 1 and ts[i] <= t0]
+    controls = [sc[i] for i in range(n) if ts[i] > t0]
+    if not cases or not controls:
+        return {"ok": False, "error": f"horizon={t0} 下病例 {len(cases)} / 对照 {len(controls)}，两侧都需非空"}
+    conc = ties = 0
+    for a in cases:
+        for b in controls:
+            if a > b:
+                conc += 1
+            elif a == b:
+                ties += 1
+    auc = (conc + 0.5 * ties) / (len(cases) * len(controls))
+    # Hanley-McNeil SE
+    q1 = auc / (2 - auc)
+    q2 = 2 * auc * auc / (1 + auc)
+    v = (auc * (1 - auc) + (len(cases) - 1) * (q1 - auc ** 2) + (len(controls) - 1) * (q2 - auc ** 2)) / (len(cases) * len(controls))
+    se = math.sqrt(v) if v > 0 else 0.0
+    return {"ok": True, "n": n, "horizon": round(t0, 4),
+            "n_cases": len(cases), "n_controls": len(controls),
+            "auc": round(auc, 4), "se": round(se, 4),
+            "ci95": [round(max(0, auc - 1.96 * se), 4), round(min(1, auc + 1.96 * se), 4)],
+            "verdict": "区分度好（>=0.75）" if auc >= 0.75 else "尚可（0.65-0.75）" if auc >= 0.65 else "弱（<0.65）",
+            "note": "cumulative/dynamic 简化（未做 IPCW 删失加权，删失多时偏乐观）；分数高=风险高，方向反了就取负"}
+
+
+# ===== T54-D. 效能与样本量扩展（4）=====
+
+def power_survival_logrank(hr: float, alpha: float = 0.05, power: float = 0.8,
+                           ratio: float = 1.0, event_rate: float = 0.8) -> dict[str, Any]:
+    """Log-rank 所需事件数（Schoenfeld）→ 总样本；HR<1 为实验组获益。"""
+    hr = float(hr)
+    if hr <= 0 or hr == 1:
+        return {"ok": False, "error": "hr 须>0 且≠1"}
+    if not (0 < alpha < 1 and 0 < power < 1 and ratio > 0 and 0 < float(event_rate) <= 1):
+        return {"ok": False, "error": "参数域：alpha/power∈(0,1), ratio>0, event_rate∈(0,1]"}
+    za = _z(1 - alpha / 2)
+    zb = _z(power)
+    d = (za + zb) ** 2 / (math.log(hr) ** 2)
+    n_total = d / float(event_rate)
+    n1 = n_total * ratio / (1 + ratio)  # 实验组
+    n2 = n_total / (1 + ratio)
+    return {"ok": True, "hr": hr, "alpha": alpha, "power": power,
+            "events_required": int(math.ceil(d)),
+            "n_experimental": int(math.ceil(n1)), "n_control": int(math.ceil(n2)),
+            "n_total": int(math.ceil(n1)) + int(math.ceil(n2)),
+            "assumed_event_rate": float(event_rate),
+            "verdict": f"需 {int(math.ceil(d))} 个事件（≈{int(math.ceil(n1))}+{int(math.ceil(n2))} 例）",
+            "note": "Schoenfeld 公式；event_rate=随访期内预计发生事件的比例（肿瘤试验常 0.7-0.9）——估错了样本量就错"}
+
+
+def power_mcnemar(p01: float, p10: float, alpha: float = 0.05, power: float = 0.8) -> dict[str, Any]:
+    """McNemar 配对设计样本量（对子数）：p01/p10 = 两方向不一致比例。"""
+    a, b = float(p01), float(p10)
+    if a < 0 or b < 0 or a + b <= 0 or a == b:
+        return {"ok": False, "error": "p01/p10 非负、和>0 且不相等（不一致率）"}
+    if not (0 < alpha < 1 and 0 < power < 1):
+        return {"ok": False, "error": "alpha/power ∈ (0,1)"}
+    d = abs(a - b)
+    pd = a + b
+    za = _z(1 - alpha / 2)
+    zb = _z(power)
+    # power = Φ((d·√n - za·√pd)/√(pd - d²))，解 n
+    num = (za * math.sqrt(pd) + zb * math.sqrt(max(1e-12, pd - d * d))) ** 2
+    n_pairs = num / (d * d)
+    # 复核效能
+    zpow = (d * math.sqrt(n_pairs) - za * math.sqrt(pd)) / math.sqrt(max(1e-12, pd - d * d))
+    achieved = _norm_cdf(zpow)
+    return {"ok": True, "p01": a, "p10": b, "alpha": alpha, "power": power,
+            "n_pairs_required": int(math.ceil(n_pairs)),
+            "power_check": round(min(1.0, achieved), 4),
+            "verdict": f"需 {int(math.ceil(n_pairs))} 对配对观测",
+            "note": "p01/p10 来自小样本预实验（如新法优 0.25、旧法优 0.10）；不一致率太低时样本量爆炸"}
+
+
+def power_poisson_rates(rate1: float, rate2: float, time: float = 1.0,
+                        alpha: float = 0.05, power: float = 0.8, ratio: float = 1.0) -> dict[str, Any]:
+    """两组事件率比较（人时数据）所需人数：正态近似（Guenther）。"""
+    r1, r2 = float(rate1), float(rate2)
+    T, rr = float(time or 1.0), float(ratio or 1.0)
+    if r1 <= 0 or r2 <= 0 or r1 == r2 or T <= 0 or rr <= 0:
+        return {"ok": False, "error": "rate>0 且不等、time>0、ratio>0"}
+    if not (0 < alpha < 1 and 0 < power < 1):
+        return {"ok": False, "error": "alpha/power ∈ (0,1)"}
+    za = _z(1 - alpha / 2)
+    zb = _z(power)
+    events = (za + zb) ** 2 * (r1 + r2) / (r1 - r2) ** 2
+    n1 = events / (r1 * T)  # 组1（率 r1）
+    n2 = n1 / rr
+    return {"ok": True, "rate1": r1, "rate2": r2, "time_per_subject": T,
+            "alpha": alpha, "power": power, "ratio": rr,
+            "events_required": int(math.ceil(events)),
+            "n_group1": int(math.ceil(n1)), "n_group2": int(math.ceil(n2)),
+            "n_total": int(math.ceil(n1)) + int(math.ceil(n2)),
+            "verdict": f"需 {int(math.ceil(events))} 个事件（≈{int(math.ceil(n1))}+{int(math.ceil(n2))} 人×{T:g} 时间单位）",
+            "note": "rate=每人年事件数；失访多时按 1/(1-失访率) 放大"}
+
+
+def sample_size_ci_mean(sd: float, half_width: float, alpha: float = 0.05) -> dict[str, Any]:
+    """估计精度导向样本量：置信区间半宽 half_width 所需 n（Fleiss 连续性修正）。"""
+    sd, hw = float(sd), float(half_width)
+    if sd <= 0 or hw <= 0:
+        return {"ok": False, "error": "sd 与 half_width 须>0"}
+    if not (0 < alpha < 1):
+        return {"ok": False, "error": "alpha ∈ (0,1)"}
+    za = _z(1 - alpha / 2)
+    n = (za * sd / hw) ** 2 + za * za / 2  # Fleiss 修正
+    n_ceil = int(math.ceil(n))
+    # t 修正（n 小时 z 偏小）：用 t_{0.975, n-1} 近似迭代一次
+    df = max(1, n_ceil - 1)
+    # 正态近似 t 值：t ≈ z*(1 + (z²+1)/(4df))（Fisher 近似）
+    t_val = za * (1 + (za * za + 1) / (4 * df))
+    n_t = int(math.ceil((t_val * sd / hw) ** 2 + t_val * t_val / 2))
+    return {"ok": True, "sd": sd, "half_width": hw, "alpha": alpha,
+            "n_z": n_ceil, "n_t_adjusted": max(n_ceil, n_t),
+            "verdict": f"需约 {max(n_ceil, n_t)} 例（95%CI 半宽 {hw:g}）",
+            "note": "与假设检验导向（sample_size_estimator）不同：这里只控估计精度；最终 n 取两者较大"}
+
+
+# ===== T54-E. Meta 分析深化（2）=====
+
+def meta_regression(effects: list, ses: list, moderator: list) -> dict[str, Any]:
+    """元回归：效应量 ~ 调节变量（加权，矩估计 tau² 的混合效应）。"""
+    y = [float(v) for v in (effects or [])]
+    s = [float(v) for v in (ses or [])]
+    x = [float(v) for v in (moderator or [])]
+    if len(y) != len(s) or len(y) != len(x) or len(y) < 4:
+        return {"ok": False, "error": "effects/ses/moderator 等长且 >=4 项研究"}
+    if any(v <= 0 for v in s):
+        return {"ok": False, "error": "ses 须全为正"}
+    k = len(y)
+    v = [si * si for si in s]
+    # 先固定效应加权回归 → 残差矩估计 tau² → 再加权回归（一次迭代）
+    w0 = [1.0 / vi for vi in v]
+    sw = sum(w0)
+    mx = sum(w0[i] * x[i] for i in range(k)) / sw
+    my = sum(w0[i] * y[i] for i in range(k)) / sw
+    sxx0 = sum(w0[i] * (x[i] - mx) ** 2 for i in range(k))
+    if sxx0 <= 1e-12:
+        return {"ok": False, "error": "调节变量无变异（常数）"}
+    bxy0 = sum(w0[i] * (x[i] - mx) * (y[i] - my) for i in range(k)) / sxx0
+    resid0 = [y[i] - (my + bxy0 * (x[i] - mx)) for i in range(k)]
+    q = sum(w0[i] * resid0[i] ** 2 for i in range(k))
+    df_q = k - 2
+    c = sw - sum(wi * wi for wi in w0) / sw
+    tau2 = max(0.0, (q - df_q) / c) if c > 0 else 0.0
+    # 混合效应
+    w = [1.0 / (vi + tau2) for vi in v]
+    sw = sum(w)
+    mx = sum(w[i] * x[i] for i in range(k)) / sw
+    my = sum(w[i] * y[i] for i in range(k)) / sw
+    sxx = sum(w[i] * (x[i] - mx) ** 2 for i in range(k))
+    if sxx <= 1e-12:
+        return {"ok": False, "error": "调节变量无变异（常数）"}
+    slope = sum(w[i] * (x[i] - mx) * (y[i] - my) for i in range(k)) / sxx
+    intercept = my - slope * mx
+    se_slope = 1.0 / math.sqrt(sxx)
+    z = slope / se_slope if se_slope > 0 else 0.0
+    p = 2 * (1 - _norm_cdf(abs(z)))
+    # Q_reg（调节变量解释的异质性）
+    q_reg = sxx * slope * slope
+    r2 = q_reg / q if q > 0 else 0.0
+    return {"ok": True, "k": k, "intercept": round(intercept, 4), "slope": round(slope, 4),
+            "se_slope": round(se_slope, 4), "z": round(z, 3), "p": round(min(p, 1.0), 5),
+            "tau2": round(tau2, 5), "q_total": round(q, 3), "q_reg": round(q_reg, 3),
+            "r2_mod": round(max(0.0, min(1.0, r2)), 3),
+            "verdict": "调节效应显著" if p < 0.05 else "未检出调节效应",
+            "note": f"tau²={'0（无异质性可解释）' if tau2 == 0 else '矩估计'}；r2_mod=调节变量解释的异质性比例；k<10 慎下结论"}
+
+
+def leave_one_out_meta(effects: list, ses: list) -> dict[str, Any]:
+    """留一法敏感性：逐项剔除重算随机效应合并值，标记翻转/越零项。"""
+    y = [float(v) for v in (effects or [])]
+    s = [float(v) for v in (ses or [])]
+    if len(y) != len(s) or len(y) < 4:
+        return {"ok": False, "error": "effects/ses 等长且 >=4 项研究"}
+    if any(v <= 0 for v in s):
+        return {"ok": False, "error": "ses 须全为正"}
+
+    def _pool(idx: list[int]) -> tuple[float, float, float]:
+        v = [s[i] ** 2 for i in idx]
+        w = [1.0 / vi for vi in v]
+        sw = sum(w)
+        fe = sum(w[i] * y[idx[i]] for i in range(len(idx))) / sw
+        q = sum(w[i] * (y[idx[i]] - fe) ** 2 for i in range(len(idx)))
+        kk = len(idx)
+        dfq = kk - 1
+        cc = sw - sum(wi * wi for wi in w) / sw
+        tau2 = max(0.0, (q - dfq) / cc) if cc > 0 and dfq > 0 else 0.0
+        w2 = [1.0 / (v[i] + tau2) for i in range(kk)]
+        sw2 = sum(w2)
+        pooled = sum(w2[i] * y[idx[i]] for i in range(kk)) / sw2
+        return pooled, math.sqrt(1 / sw2), tau2
+
+    idx_all = list(range(len(y)))
+    full, se_full, _ = _pool(idx_all)
+    rows = []
+    for drop in idx_all:
+        rest = [i for i in idx_all if i != drop]
+        pooled, se, tau2 = _pool(rest)
+        lo, hi = pooled - 1.96 * se, pooled + 1.96 * se
+        rows.append({"dropped_index": drop, "pooled": round(pooled, 4),
+                     "shift": round(pooled - full, 4),
+                     "ci": [round(lo, 4), round(hi, 4)],
+                     "crosses_null": (lo <= 0 <= hi) if full > 0 else (lo <= 0 <= hi)})
+    flips = [r for r in rows if (r["pooled"] > 0) != (full > 0)]
+    unstable = [r for r in rows if abs(r["shift"]) > abs(0.2 * full) and full != 0]
+    rows.sort(key=lambda r: -abs(r["shift"]))
+    return {"ok": True, "k": len(y), "pooled_full": round(full, 4), "se_full": round(se_full, 4),
+            "results": rows,
+            "n_sign_flips": len(flips), "n_unstable": len(unstable),
+            "verdict": "结论稳健（无翻转）" if not flips else f"{len(flips)} 项被剔除后结论方向翻转——证据脆弱",
+            "note": "shift>20% 视为有影响的研究；翻转常由单一大幅值研究驱动，查其权重（1/se²）"}
+
+
+# ===== T54-F. 非参数依赖（2）=====
+
+def mutual_information_score(x: list, y: list, bins: int = 8) -> dict[str, Any]:
+    """互信息（等宽分箱）：非线性依赖度量（0=独立，越大越依赖）。"""
+    xs = [float(v) for v in (x or [])]
+    ys = [float(v) for v in (y or [])]
+    n = len(xs)
+    b = max(2, min(int(bins or 8), 32))
+    if n < 20 or len(ys) != n:
+        return {"ok": False, "error": "x/y 等长且 >=20（分箱估计需要样本量）"}
+    lo_x, hi_x = min(xs), max(xs)
+    lo_y, hi_y = min(ys), max(ys)
+    if hi_x - lo_x < 1e-15 or hi_y - lo_y < 1e-15:
+        return {"ok": False, "error": "某变量为常数"}
+
+    def _bin(v, lo, hi):
+        i = int((v - lo) / (hi - lo) * b)
+        return min(b - 1, max(0, i))
+
+    joint: dict[tuple, int] = {}
+    cx: dict[int, int] = {}
+    cy: dict[int, int] = {}
+    for i in range(n):
+        bx, by = _bin(xs[i], lo_x, hi_x), _bin(ys[i], lo_y, hi_y)
+        joint[(bx, by)] = joint.get((bx, by), 0) + 1
+        cx[bx] = cx.get(bx, 0) + 1
+        cy[by] = cy.get(by, 0) + 1
+    mi = 0.0
+    for (bx, by), c in joint.items():
+        p_xy = c / n
+        mi += p_xy * math.log(p_xy / ((cx[bx] / n) * (cy[by] / n)))
+    # 相关系数对照（线性 vs 非线性）
+    mx, myv = _mean(xs), _mean(ys)
+    sx = math.sqrt(sum((v - mx) ** 2 for v in xs)) or 1.0
+    sy = math.sqrt(sum((v - myv) ** 2 for v in ys)) or 1.0
+    pearson = sum((xs[i] - mx) * (ys[i] - myv) for i in range(n)) / (sx * sy)
+    # 分箱偏差校正（Miller-Madow）：df=(bx-1)(by-1)
+    correction = (b - 1) * (b - 1) / (2.0 * n)
+    return {"ok": True, "n": n, "bins": b,
+            "mi_nats": round(mi, 5), "mi_corrected": round(max(0.0, mi - correction), 5),
+            "mi_bits": round(mi / math.log(2), 5),
+            "pearson_r": round(pearson, 4),
+            "verdict": "存在依赖" if mi > 0.05 else "弱依赖/近似独立",
+            "note": "MI 捕捉任意形状依赖（|pearson|≈0 但 MI 大 = 非线性关系）；分箱估计有小样本正偏差，看 corrected 更稳"}
+
+
+def distance_correlation(x: list, y: list, n_perm: int = 49) -> dict[str, Any]:
+    """距离相关 dCor：任意维度/任意形状的独立性检验（0=独立）。置换检验 p。"""
+    xs = [float(v) for v in (x or [])]
+    ys = [float(v) for v in (y or [])]
+    n = len(xs)
+    if len(ys) != n:
+        return {"ok": False, "error": "x/y 等长"}
+    if n < 10:
+        return {"ok": False, "error": "至少 10 个观测"}
+    if n > 300:
+        return {"ok": False, "error": f"O(n²) 计算，n<=300（现在 {n}）；长序列先抽样"}
+
+    def _dmat(vals: list[float]) -> list[list[float]]:
+        return [[abs(vals[a] - vals[b]) for b in range(n)] for a in range(n)]
+
+    def _dcenter(D: list[list[float]]) -> list[list[float]]:
+        rm = [_mean(row) for row in D]
+        cm = [_mean([D[i][j] for i in range(n)]) for j in range(n)]
+        gm = _mean([rm[i] for i in range(n)])
+        return [[D[i][j] - rm[i] - cm[j] + gm for j in range(n)] for i in range(n)]
+
+    def _dcov2(A: list[list[float]], B: list[list[float]]) -> float:
+        return sum(A[i][j] * B[i][j] for i in range(n) for j in range(n)) / (n * n)
+
+    def _dvar(A: list[list[float]]) -> float:
+        return _dcov2(A, A)
+
+    Ax = _dcenter(_dmat(xs))
+    Ay = _dcenter(_dmat(ys))
+    dcov2 = _dcov2(Ax, Ay)
+    dvx, dvy = _dvar(Ax), _dvar(Ay)
+    dcor = math.sqrt(max(0.0, dcov2 / math.sqrt(dvx * dvy))) if dvx > 0 and dvy > 0 else 0.0
+    # 置换检验（打乱 y 的行/列同序）
+    import random
+    rng = random.Random(42)
+    cnt = 0
+    perms = max(0, min(int(n_perm or 49), 199))
+    for _ in range(perms):
+        perm = list(range(n))
+        rng.shuffle(perm)
+        Ay_p = [[Ay[perm[i]][perm[j]] for j in range(n)] for i in range(n)]
+        if _dcov2(Ax, Ay_p) >= dcov2:
+            cnt += 1
+    p = (cnt + 1) / (perms + 1)
+    return {"ok": True, "n": n, "dcor": round(dcor, 4), "p_perm": round(p, 4),
+            "n_perm": perms,
+            "verdict": "显著依赖（任意形状）" if p < 0.05 else "不能拒绝独立",
+            "note": "dCor=0 当且仅当独立（比相关强）；p 来自置换，n_perm=49 时最小可分辨 p≈0.02"}

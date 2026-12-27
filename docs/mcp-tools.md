@@ -1,7 +1,7 @@
-# MCP 工具清单（293 个）
+# MCP 工具清单（313 个）
 
 > 本文档由 `scripts/gen_mcp_tools_doc.py` 从 `sciforge/server.py` 生成。
-> 静态扫描 `@mcp.tool()` 计 293 个，运行时 `mcp.list_tools()` 计 293 个，两侧一致；不一致时脚本报错退出。
+> 静态扫描 `@mcp.tool()` 计 313 个，运行时 `mcp.list_tools()` 计 313 个，两侧一致；不一致时脚本报错退出。
 > 重新生成：`python scripts/gen_mcp_tools_doc.py --write`
 
 ## 工具总表
@@ -292,15 +292,35 @@
 | 282 | `gauge_rr_summary` | 测量系统 GRR 简化：重复性+再现性占总变异百分比 + ndc。 | data | dict |
 | 283 | `egger_regression_test` | Egger 回归检验：漏斗图不对称（发表偏倚）。 | effects, ses | dict |
 | 284 | `begg_mazumdar_test` | Begg-Mazumdar 秩相关检验（Kendall τ）：发表偏倚。 | effects, ses | dict |
-| 285 | `research_templates` | 列出内置科研模板（综述/实证/方法/复现/开题/预注册），含章节骨架与引导消息。 | （无） | dict |
-| 286 | `research_template` | 取单个科研模板的完整内容（章节骨架 + 引导消息）。 | id | dict |
-| 287 | `latex_outline` | 提取 LaTeX 源码的章节结构大纲（section/subsection/subsubsection，带行号）。 | tex | dict |
-| 288 | `bibtex_from_metadata` | 由文献元数据生成 BibTeX 条目（最小合法 @article/@misc，缺字段兜底）。 | title, doi, authors, year, venue | dict |
-| 289 | `review_prompt` | 生成「深度审稿」提示词：全文（>32k 截断）+ 本地双视角预分析，供 LLM 接续分析。 | text, claim_strength, detect_style | dict |
-| 290 | `session_search` | 跨会话搜索（桌面端本地会话库）：大小写不敏感匹配 user/assistant/tool 条目。 | query, limit | dict |
-| 291 | `lean_check` | Lean 4 形式化验证：对给出的 Lean 代码做真实编译校验，返回结构化诊断。 | code, timeout | dict |
-| 292 | `lean_scaffold` | 把定理的自然语言陈述转成 Lean 4 定理骨架（:= by sorry，供人工补证明）。 | statement, context | dict |
-| 293 | `lean_capable_disciplines` | 列出适用 Lean 4 形式化验证的学科（数学/计算机/逻辑/统计/运筹等）。 | （无） | dict |
+| 285 | `stl_decompose` | 经典加法分解：移动平均趋势 + 季节位均值 + 残差 + 季节强度。 | data, period | dict |
+| 286 | `seasonal_strength_test` | 季节性 F 检验：去趋势后按位相分组 ANOVA（精确 F p 值）。 | data, period, alpha | dict |
+| 287 | `kpss_test` | KPSS 水平平稳性检验（原假设=平稳，与 ADF 互补）。 | data, lags | dict |
+| 288 | `ljung_box_test` | Ljung-Box 白噪声检验：前 h 阶自相关联合为 0（残差诊断）。 | data, lags | dict |
+| 289 | `theil_sen_trend` | Theil-Sen 稳健趋势斜率 + Mann-Kendall 检验（抗离群点）。 | data, x | dict |
+| 290 | `kmeans_cluster` | K-Means（k-means++ 初始化 + 多重启）：标签/中心/惯性。 | data, k, iters, restarts | dict |
+| 291 | `hierarchical_cluster` | 凝聚层次聚类（average/complete/single）+ 截断 k 簇。 | data, k, linkage | dict |
+| 292 | `silhouette_score` | 轮廓系数：样本级 s 值 + 逐簇均值（聚类质量）。 | data, labels | dict |
+| 293 | `adjusted_rand_index` | 调整兰德指数 ARI：两次聚类一致性（稳定性/对照真值）。 | labels_a, labels_b | dict |
+| 294 | `competing_risk_cif` | Aalen-Johansen 竞争风险累积发生率 CIF（多原因）。 | time, event, cause | dict |
+| 295 | `cuminc_compare` | 两组竞争风险 CIF 比较（固定时点近似 z 检验）。 | time_g1, event_g1, time_g2, event_g2, cause, horizon | dict |
+| 296 | `time_dependent_auc` | 时间依赖 AUC（cumulative/dynamic 简化）：horizon 处区分度。 | time, event, scores, horizon | dict |
+| 297 | `power_survival_logrank` | Log-rank 所需事件数（Schoenfeld）→ 总样本量。 | hr, alpha, power, ratio, event_rate | dict |
+| 298 | `power_mcnemar` | McNemar 配对设计样本量（对子数）。 | p01, p10, alpha, power | dict |
+| 299 | `power_poisson_rates` | 两组事件率比较（人时）所需人数。 | rate1, rate2, time, alpha, power, ratio | dict |
+| 300 | `sample_size_ci_mean` | 估计精度导向样本量：CI 半宽定 n（Fleiss 修正）。 | sd, half_width, alpha | dict |
+| 301 | `meta_regression` | 元回归：效应量 ~ 调节变量（混合效应，矩估计 tau²）。 | effects, ses, moderator | dict |
+| 302 | `leave_one_out_meta` | 留一法敏感性：逐项剔除重算合并值，标记翻转项。 | effects, ses | dict |
+| 303 | `mutual_information_score` | 互信息（分箱 + Miller-Madow 校正）：非线性依赖度量。 | x, y, bins | dict |
+| 304 | `distance_correlation` | 距离相关 dCor + 置换检验：任意形状独立性检验。 | x, y, n_perm | dict |
+| 305 | `research_templates` | 列出内置科研模板（综述/实证/方法/复现/开题/预注册），含章节骨架与引导消息。 | （无） | dict |
+| 306 | `research_template` | 取单个科研模板的完整内容（章节骨架 + 引导消息）。 | id | dict |
+| 307 | `latex_outline` | 提取 LaTeX 源码的章节结构大纲（section/subsection/subsubsection，带行号）。 | tex | dict |
+| 308 | `bibtex_from_metadata` | 由文献元数据生成 BibTeX 条目（最小合法 @article/@misc，缺字段兜底）。 | title, doi, authors, year, venue | dict |
+| 309 | `review_prompt` | 生成「深度审稿」提示词：全文（>32k 截断）+ 本地双视角预分析，供 LLM 接续分析。 | text, claim_strength, detect_style | dict |
+| 310 | `session_search` | 跨会话搜索（桌面端本地会话库）：大小写不敏感匹配 user/assistant/tool 条目。 | query, limit | dict |
+| 311 | `lean_check` | Lean 4 形式化验证：对给出的 Lean 代码做真实编译校验，返回结构化诊断。 | code, timeout | dict |
+| 312 | `lean_scaffold` | 把定理的自然语言陈述转成 Lean 4 定理骨架（:= by sorry，供人工补证明）。 | statement, context | dict |
+| 313 | `lean_capable_disciplines` | 列出适用 Lean 4 形式化验证的学科（数学/计算机/逻辑/统计/运筹等）。 | （无） | dict |
 
 ## 复现闭环（2）
 
@@ -2480,6 +2500,138 @@ Begg-Mazumdar 秩相关检验（Kendall τ）：发表偏倚。
 
 Args: effects: list ses: list Returns: dict：见实现说明。
 
+## 时间序列深化（5）
+
+### `stl_decompose(data: list, period: int)`
+
+经典加法分解：移动平均趋势 + 季节位均值 + 残差 + 季节强度。
+
+Args: data: list period: int Returns: dict：见实现说明。
+
+### `seasonal_strength_test(data: list, period: int, alpha: float = ...)`
+
+季节性 F 检验：去趋势后按位相分组 ANOVA（精确 F p 值）。
+
+Args: data: list period: int alpha: float = 0.05 Returns: dict：见实现说明。
+
+### `kpss_test(data: list, lags: int = ...)`
+
+KPSS 水平平稳性检验（原假设=平稳，与 ADF 互补）。
+
+Args: data: list lags: int = None Returns: dict：见实现说明。
+
+### `ljung_box_test(data: list, lags: int = ...)`
+
+Ljung-Box 白噪声检验：前 h 阶自相关联合为 0（残差诊断）。
+
+Args: data: list lags: int = 10 Returns: dict：见实现说明。
+
+### `theil_sen_trend(data: list, x: list = ...)`
+
+Theil-Sen 稳健趋势斜率 + Mann-Kendall 检验（抗离群点）。
+
+Args: data: list x: list = None Returns: dict：见实现说明。
+
+## 聚类分析（4）
+
+### `kmeans_cluster(data: list, k: int = ..., iters: int = ..., restarts: int = ...)`
+
+K-Means（k-means++ 初始化 + 多重启）：标签/中心/惯性。
+
+Args: data: list k: int = 3 iters: int = 100 restarts: int = 5 Returns: dict：见实现说明。
+
+### `hierarchical_cluster(data: list, k: int = ..., linkage: str = ...)`
+
+凝聚层次聚类（average/complete/single）+ 截断 k 簇。
+
+Args: data: list k: int = 3 linkage: str = 'average' Returns: dict：见实现说明。
+
+### `silhouette_score(data: list, labels: list)`
+
+轮廓系数：样本级 s 值 + 逐簇均值（聚类质量）。
+
+Args: data: list labels: list Returns: dict：见实现说明。
+
+### `adjusted_rand_index(labels_a: list, labels_b: list)`
+
+调整兰德指数 ARI：两次聚类一致性（稳定性/对照真值）。
+
+Args: labels_a: list labels_b: list Returns: dict：见实现说明。
+
+## 竞争风险生存（3）
+
+### `competing_risk_cif(time: list, event: list, cause: int = ...)`
+
+Aalen-Johansen 竞争风险累积发生率 CIF（多原因）。
+
+Args: time: list event: list cause: int = 1 Returns: dict：见实现说明。
+
+### `cuminc_compare(time_g1: list, event_g1: list, time_g2: list, event_g2: list, cause: int = ..., horizon: float = ...)`
+
+两组竞争风险 CIF 比较（固定时点近似 z 检验）。
+
+Args: time_g1: list event_g1: list time_g2: list event_g2: list cause: int = 1 horizon: float = None Returns: dict：见实现说明。
+
+### `time_dependent_auc(time: list, event: list, scores: list, horizon: float)`
+
+时间依赖 AUC（cumulative/dynamic 简化）：horizon 处区分度。
+
+Args: time: list event: list scores: list horizon: float Returns: dict：见实现说明。
+
+## 效能与样本量扩展（4）
+
+### `power_survival_logrank(hr: float, alpha: float = ..., power: float = ..., ratio: float = ..., event_rate: float = ...)`
+
+Log-rank 所需事件数（Schoenfeld）→ 总样本量。
+
+Args: hr: float alpha: float = 0.05 power: float = 0.8 ratio: float = 1.0 event_rate: float = 0.8 Returns: dict：见实现说明。
+
+### `power_mcnemar(p01: float, p10: float, alpha: float = ..., power: float = ...)`
+
+McNemar 配对设计样本量（对子数）。
+
+Args: p01: float p10: float alpha: float = 0.05 power: float = 0.8 Returns: dict：见实现说明。
+
+### `power_poisson_rates(rate1: float, rate2: float, time: float = ..., alpha: float = ..., power: float = ..., ratio: float = ...)`
+
+两组事件率比较（人时）所需人数。
+
+Args: rate1: float rate2: float time: float = 1.0 alpha: float = 0.05 power: float = 0.8 ratio: float = 1.0 Returns: dict：见实现说明。
+
+### `sample_size_ci_mean(sd: float, half_width: float, alpha: float = ...)`
+
+估计精度导向样本量：CI 半宽定 n（Fleiss 修正）。
+
+Args: sd: float half_width: float alpha: float = 0.05 Returns: dict：见实现说明。
+
+## Meta 分析深化（2）
+
+### `meta_regression(effects: list, ses: list, moderator: list)`
+
+元回归：效应量 ~ 调节变量（混合效应，矩估计 tau²）。
+
+Args: effects: list ses: list moderator: list Returns: dict：见实现说明。
+
+### `leave_one_out_meta(effects: list, ses: list)`
+
+留一法敏感性：逐项剔除重算合并值，标记翻转项。
+
+Args: effects: list ses: list Returns: dict：见实现说明。
+
+## 非参数依赖（2）
+
+### `mutual_information_score(x: list, y: list, bins: int = ...)`
+
+互信息（分箱 + Miller-Madow 校正）：非线性依赖度量。
+
+Args: x: list y: list bins: int = 8 Returns: dict：见实现说明。
+
+### `distance_correlation(x: list, y: list, n_perm: int = ...)`
+
+距离相关 dCor + 置换检验：任意形状独立性检验。
+
+Args: x: list y: list n_perm: int = 49 Returns: dict：见实现说明。
+
 ## 写作质检（4）
 
 ### `keyword_extract(text: str, top_n: int = ...)`
@@ -2580,5 +2732,5 @@ Returns: dict：{ok, planned, written, missing_sections, extra_sections, coverag
 import asyncio
 from sciforge.server import mcp
 tools = asyncio.run(mcp.list_tools())
-assert len(tools) == 293
+assert len(tools) == 313
 ```

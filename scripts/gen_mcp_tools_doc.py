@@ -119,6 +119,12 @@ GROUPS = [
     ("缺失与因果推断", ("missingness_patterns", "rubin_pool", "propensity_smd")),
     ("质量与测量", ("process_capability", "gauge_rr_summary")),
     ("发表偏倚检测", ("egger_regression_test", "begg_mazumdar_test")),
+    ("时间序列深化", ("stl_decompose", "seasonal_strength_test", "kpss_test", "ljung_box_test", "theil_sen_trend")),
+    ("聚类分析", ("kmeans_cluster", "hierarchical_cluster", "silhouette_score", "adjusted_rand_index")),
+    ("竞争风险生存", ("competing_risk_cif", "cuminc_compare", "time_dependent_auc")),
+    ("效能与样本量扩展", ("power_survival_logrank", "power_mcnemar", "power_poisson_rates", "sample_size_ci_mean")),
+    ("Meta 分析深化", ("meta_regression", "leave_one_out_meta")),
+    ("非参数依赖", ("mutual_information_score", "distance_correlation")),
     ("写作质检", ("keyword_extract", "readability", "citation_density", "corpus_stats",
                 "pdf_sections")),
 ]

@@ -227,7 +227,7 @@ def test_t28_tools_registered_via_stdio():
                 "abstract_check", "deadline_add", "deadline_list",
                 "arxiv_search", "zotero_local"}
     assert expected <= names, f"缺少：{expected - names}"
-    assert len(names) == 293
+    assert len(names) == 313
     assert json.loads(r1)["brief"]["corpus_size"] == 0
     assert json.loads(r2)["ok"] is True
     assert json.loads(r3)["rows"] == 3
@@ -398,7 +398,7 @@ def test_t34_tools_registered_via_stdio():
 
     names, r1, r2 = asyncio.run(_run())
     assert {"bm25_search", "citation_network", "research_gaps", "overlap_matrix"} <= names
-    assert len(names) == 293
+    assert len(names) == 313
     assert json.loads(r1)["hits"][0]["id"] == "a"
     assert json.loads(r2)["ok"] is True
 
@@ -926,3 +926,94 @@ def test_t53_multivariate_quality_bias():
     bg = an.begg_mazumdar_test(eff, ses)
     assert bg["ok"] and -1 <= bg["tau"] <= 1
     assert not an.begg_mazumdar_test(eff, [0.0] * len(eff))["ok"]
+
+
+def test_t54_timeseries_clustering():
+    import math
+    import random
+    from sciforge.workbench import analysis as an
+    rng = random.Random(7)
+    season = [10 * math.sin(2 * math.pi * i / 12) + i * 0.2 + rng.gauss(0, 0.3) for i in range(48)]
+    st = an.stl_decompose(season, 12)
+    assert st["ok"] and st["seasonal_strength"] > 0.9 and st["verdict"] == "季节性强"
+    assert not an.stl_decompose(season, 30)["ok"]  # period>n/2
+    se = an.seasonal_strength_test(season, 12)
+    assert se["ok"] and se["p_approx"] < 0.001
+    wn = an.seasonal_strength_test([rng.gauss(0, 1) for _ in range(60)], 12)
+    assert wn["ok"] and wn["p_approx"] > 0.05
+    kp = an.kpss_test([0.1 * i + rng.gauss(0, 1) for i in range(60)])
+    assert kp["ok"] and kp["stat"] > 0.463 and "拒绝" in kp["verdict"]
+    kp2 = an.kpss_test([rng.gauss(0, 1) for _ in range(60)])
+    assert kp2["ok"] and kp2["verdict"].startswith("不能拒绝")
+    assert not an.kpss_test([1.0] * 12)["ok"]
+    lb = an.ljung_box_test([rng.gauss(0, 1) for _ in range(60)])
+    assert lb["ok"] and lb["p"] > 0.05 and len(lb["acf"]) == 10
+    assert not an.ljung_box_test([1.0, 2.0], 5)["ok"]
+    ts = an.theil_sen_trend([i + (5 if i == 8 else 0) + rng.gauss(0, 0.5) for i in range(30)])
+    assert ts["ok"] and 0.8 < ts["slope"] < 1.2 and ts["p"] < 0.01
+    flat_ts = an.theil_sen_trend([rng.gauss(0, 1) for _ in range(30)])
+    assert flat_ts["ok"] and flat_ts["p"] > 0.05
+    assert not an.theil_sen_trend([1.0, 2.0, 3.0])["ok"]
+    pts = [[rng.gauss(0, 1), rng.gauss(0, 1)] for _ in range(30)] \
+        + [[8 + rng.gauss(0, 1), 8 + rng.gauss(0, 1)] for _ in range(30)] \
+        + [[0, 8 + rng.gauss(0, 1)] for _ in range(30)]
+    km = an.kmeans_cluster(pts, 3)
+    assert km["ok"] and sorted(km["sizes"]) == [30, 30, 30] and len(km["centers"][0]) == 2
+    assert not an.kmeans_cluster(pts, 1)["ok"] and not an.kmeans_cluster([[1, 2]], 2)["ok"]
+    hc = an.hierarchical_cluster(pts, 3)
+    assert hc["ok"] and hc["linkage"] == "average" and sum(hc["sizes"]) == 90
+    assert not an.hierarchical_cluster(pts, 3, linkage="ward")["ok"]
+    si = an.silhouette_score(pts, km["labels"])
+    assert si["ok"] and si["mean_silhouette"] > 0.5
+    assert not an.silhouette_score(pts, [0] * 90)["ok"]
+    ari = an.adjusted_rand_index(km["labels"], km["labels"])
+    assert ari["ok"] and ari["ari"] == 1.0
+    assert not an.adjusted_rand_index([0, 1], [0, 1, 2])["ok"]
+
+
+def test_t54_survival_power_meta_dependence():
+    import random
+    from sciforge.workbench import analysis as an
+    rng = random.Random(11)
+    t1 = [rng.expovariate(0.1) for _ in range(80)]
+    e1 = [1 if rng.random() < 0.5 else 2 if rng.random() < 0.7 else 0 for _ in range(80)]
+    t2 = [rng.expovariate(0.12) for _ in range(80)]
+    e2 = [1 if rng.random() < 0.7 else 2 if rng.random() < 0.5 else 0 for _ in range(80)]
+    cif = an.competing_risk_cif(t1, e1, 1)
+    assert cif["ok"] and 0 < cif["final_cif_interest"] < cif["final_km_all_cause"] <= 1
+    assert not an.competing_risk_cif(t1, [0] * 80)["ok"]
+    cc = an.cuminc_compare(t1, e1, t2, e2, 1)
+    assert cc["ok"] and 0 <= cc["p_approx"] <= 1
+    assert not an.cuminc_compare(t1, e1, t2, [0] * 80)["ok"]
+    auc = an.time_dependent_auc(t1, e1, [-t + rng.gauss(0, 1) for t in t1], 5.0)
+    assert auc["ok"] and auc["auc"] > 0.6 and 0 <= auc["ci95"][0] < auc["ci95"][1] <= 1
+    assert not an.time_dependent_auc(t1, e1, t1, 1e-6)["ok"]
+    lr = an.power_survival_logrank(0.7)
+    assert lr["ok"] and lr["events_required"] > 50 and lr["n_total"] > lr["events_required"]
+    assert not an.power_survival_logrank(1.0)["ok"]
+    mc = an.power_mcnemar(0.25, 0.10)
+    assert mc["ok"] and mc["n_pairs_required"] > 20 and mc["power_check"] > 0.7
+    assert not an.power_mcnemar(0.1, 0.1)["ok"]
+    ps = an.power_poisson_rates(0.5, 0.3, 2.0)
+    assert ps["ok"] and ps["n_total"] > 100 and ps["events_required"] > 50
+    assert not an.power_poisson_rates(0.5, 0.5)["ok"]
+    ci = an.sample_size_ci_mean(10, 2)
+    assert ci["ok"] and ci["n_t_adjusted"] >= ci["n_z"] >= 90
+    assert not an.sample_size_ci_mean(0, 2)["ok"]
+    eff = [0.5 + 0.05 * m + rng.gauss(0, 0.15) for m in range(1, 9)]
+    ses = [0.1] * 8
+    mod = [float(m) for m in range(1, 9)]
+    mr = an.meta_regression(eff, ses, mod)
+    assert mr["ok"] and mr["slope"] > 0 and 0 <= mr["p"] <= 1
+    assert not an.meta_regression(eff, ses, [1.0] * 8)["ok"]
+    lo = an.leave_one_out_meta(eff, ses)
+    assert lo["ok"] and lo["verdict"].startswith("结论稳健") and len(lo["results"]) == 8
+    assert not an.leave_one_out_meta(eff[:3], ses[:3])["ok"]
+    x = [rng.gauss(0, 1) for _ in range(100)]
+    y = [xi * xi + rng.gauss(0, 0.5) for xi in x]
+    mi = an.mutual_information_score(x, y)
+    assert mi["ok"] and mi["mi_corrected"] > 0.05 and abs(mi["pearson_r"]) < 0.4
+    assert not an.mutual_information_score(x[:10], y[:10])["ok"]
+    dc = an.distance_correlation(x, y)
+    assert dc["ok"] and dc["dcor"] > 0.3 and dc["p_perm"] <= 0.05
+    assert not an.distance_correlation(x[:5], y[:5])["ok"]

@@ -4677,6 +4677,330 @@ def begg_mazumdar_test(effects: list, ses: list) -> dict:
 
 
 @mcp.tool()
+def stl_decompose(data: list, period: int) -> dict:
+    """经典加法分解：移动平均趋势 + 季节位均值 + 残差 + 季节强度。
+
+    Args:
+        data: list
+        period: int
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.stl_decompose(data, period)
+
+
+@mcp.tool()
+def seasonal_strength_test(data: list, period: int, alpha: float = 0.05) -> dict:
+    """季节性 F 检验：去趋势后按位相分组 ANOVA（精确 F p 值）。
+
+    Args:
+        data: list
+        period: int
+        alpha: float = 0.05
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.seasonal_strength_test(data, period, alpha)
+
+
+@mcp.tool()
+def kpss_test(data: list, lags: int = None) -> dict:
+    """KPSS 水平平稳性检验（原假设=平稳，与 ADF 互补）。
+
+    Args:
+        data: list
+        lags: int = None
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.kpss_test(data, lags)
+
+
+@mcp.tool()
+def ljung_box_test(data: list, lags: int = 10) -> dict:
+    """Ljung-Box 白噪声检验：前 h 阶自相关联合为 0（残差诊断）。
+
+    Args:
+        data: list
+        lags: int = 10
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.ljung_box_test(data, lags)
+
+
+@mcp.tool()
+def theil_sen_trend(data: list, x: list = None) -> dict:
+    """Theil-Sen 稳健趋势斜率 + Mann-Kendall 检验（抗离群点）。
+
+    Args:
+        data: list
+        x: list = None
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.theil_sen_trend(data, x)
+
+
+@mcp.tool()
+def kmeans_cluster(data: list, k: int = 3, iters: int = 100, restarts: int = 5) -> dict:
+    """K-Means（k-means++ 初始化 + 多重启）：标签/中心/惯性。
+
+    Args:
+        data: list
+        k: int = 3
+        iters: int = 100
+        restarts: int = 5
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.kmeans_cluster(data, k, iters, restarts)
+
+
+@mcp.tool()
+def hierarchical_cluster(data: list, k: int = 3, linkage: str = 'average') -> dict:
+    """凝聚层次聚类（average/complete/single）+ 截断 k 簇。
+
+    Args:
+        data: list
+        k: int = 3
+        linkage: str = 'average'
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.hierarchical_cluster(data, k, linkage)
+
+
+@mcp.tool()
+def silhouette_score(data: list, labels: list) -> dict:
+    """轮廓系数：样本级 s 值 + 逐簇均值（聚类质量）。
+
+    Args:
+        data: list
+        labels: list
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.silhouette_score(data, labels)
+
+
+@mcp.tool()
+def adjusted_rand_index(labels_a: list, labels_b: list) -> dict:
+    """调整兰德指数 ARI：两次聚类一致性（稳定性/对照真值）。
+
+    Args:
+        labels_a: list
+        labels_b: list
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.adjusted_rand_index(labels_a, labels_b)
+
+
+@mcp.tool()
+def competing_risk_cif(time: list, event: list, cause: int = 1) -> dict:
+    """Aalen-Johansen 竞争风险累积发生率 CIF（多原因）。
+
+    Args:
+        time: list
+        event: list
+        cause: int = 1
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.competing_risk_cif(time, event, cause)
+
+
+@mcp.tool()
+def cuminc_compare(time_g1: list, event_g1: list, time_g2: list, event_g2: list, cause: int = 1, horizon: float = None) -> dict:
+    """两组竞争风险 CIF 比较（固定时点近似 z 检验）。
+
+    Args:
+        time_g1: list
+        event_g1: list
+        time_g2: list
+        event_g2: list
+        cause: int = 1
+        horizon: float = None
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.cuminc_compare(time_g1, event_g1, time_g2, event_g2, cause, horizon)
+
+
+@mcp.tool()
+def time_dependent_auc(time: list, event: list, scores: list, horizon: float) -> dict:
+    """时间依赖 AUC（cumulative/dynamic 简化）：horizon 处区分度。
+
+    Args:
+        time: list
+        event: list
+        scores: list
+        horizon: float
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.time_dependent_auc(time, event, scores, horizon)
+
+
+@mcp.tool()
+def power_survival_logrank(hr: float, alpha: float = 0.05, power: float = 0.8, ratio: float = 1.0, event_rate: float = 0.8) -> dict:
+    """Log-rank 所需事件数（Schoenfeld）→ 总样本量。
+
+    Args:
+        hr: float
+        alpha: float = 0.05
+        power: float = 0.8
+        ratio: float = 1.0
+        event_rate: float = 0.8
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.power_survival_logrank(hr, alpha, power, ratio, event_rate)
+
+
+@mcp.tool()
+def power_mcnemar(p01: float, p10: float, alpha: float = 0.05, power: float = 0.8) -> dict:
+    """McNemar 配对设计样本量（对子数）。
+
+    Args:
+        p01: float
+        p10: float
+        alpha: float = 0.05
+        power: float = 0.8
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.power_mcnemar(p01, p10, alpha, power)
+
+
+@mcp.tool()
+def power_poisson_rates(rate1: float, rate2: float, time: float = 1.0, alpha: float = 0.05, power: float = 0.8, ratio: float = 1.0) -> dict:
+    """两组事件率比较（人时）所需人数。
+
+    Args:
+        rate1: float
+        rate2: float
+        time: float = 1.0
+        alpha: float = 0.05
+        power: float = 0.8
+        ratio: float = 1.0
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.power_poisson_rates(rate1, rate2, time, alpha, power, ratio)
+
+
+@mcp.tool()
+def sample_size_ci_mean(sd: float, half_width: float, alpha: float = 0.05) -> dict:
+    """估计精度导向样本量：CI 半宽定 n（Fleiss 修正）。
+
+    Args:
+        sd: float
+        half_width: float
+        alpha: float = 0.05
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.sample_size_ci_mean(sd, half_width, alpha)
+
+
+@mcp.tool()
+def meta_regression(effects: list, ses: list, moderator: list) -> dict:
+    """元回归：效应量 ~ 调节变量（混合效应，矩估计 tau²）。
+
+    Args:
+        effects: list
+        ses: list
+        moderator: list
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.meta_regression(effects, ses, moderator)
+
+
+@mcp.tool()
+def leave_one_out_meta(effects: list, ses: list) -> dict:
+    """留一法敏感性：逐项剔除重算合并值，标记翻转项。
+
+    Args:
+        effects: list
+        ses: list
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.leave_one_out_meta(effects, ses)
+
+
+@mcp.tool()
+def mutual_information_score(x: list, y: list, bins: int = 8) -> dict:
+    """互信息（分箱 + Miller-Madow 校正）：非线性依赖度量。
+
+    Args:
+        x: list
+        y: list
+        bins: int = 8
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.mutual_information_score(x, y, bins)
+
+
+@mcp.tool()
+def distance_correlation(x: list, y: list, n_perm: int = 49) -> dict:
+    """距离相关 dCor + 置换检验：任意形状独立性检验。
+
+    Args:
+        x: list
+        y: list
+        n_perm: int = 49
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.distance_correlation(x, y, n_perm)
+
+
+@mcp.tool()
 def research_templates() -> dict:
     """列出内置科研模板（综述/实证/方法/复现/开题/预注册），含章节骨架与引导消息。
 
