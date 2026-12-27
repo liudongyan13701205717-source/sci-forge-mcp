@@ -1,205 +1,2432 @@
-# MCP 工具清单（199 个）
+# MCP 工具清单（273 个）
 
-> 静态 `@mcp.tool()` 装饰器计数 199，运行时 `mcp.list_tools()` 计 199，两者一致。
+> 本文档由 `scripts/gen_mcp_tools_doc.py` 从 `sciforge/server.py` 生成。
+> 静态扫描 `@mcp.tool()` 计 273 个，运行时 `mcp.list_tools()` 计 273 个，两侧一致；不一致时脚本报错退出。
+> 重新生成：`python scripts/gen_mcp_tools_doc.py --write`
 
-| # | 工具 | 分组 | 说明 | 参数 |
+## 工具总表
+
+| # | 工具名 | 功能简述 | 参数 | 返回值 |
 | --- | --- | --- | --- | --- |
-| 1 | `reproduce_paper` | 复现闭环 | 论文复现五步闭环：解析 PDF → 复现方案 → 生成代码 → 沙箱运行比对 → 产出交付物。 | pdf_path, framework |
-| 2 | `reproduce_status` | 复现闭环 | 查询论文复现任务的异步状态与阶段进度。 | task_id |
-| 3 | `write_section` | 论文写作 | 论文写作助力：按章节引导生成内容（摘要/问题/假设/符号/建模/求解/结果/参考文献/附录）。 | paper_id, section, prompt, format |
-| 4 | `export_document` | 论文写作 | 论文写作助力：将已写 doc（markdown）导出为 LaTeX / PDF / docx。 | paper_id, target |
-| 5 | `get_deliverables` | 其他 | 端到端交付：列出某任务（复现/写作）的交付物清单（图/数据/源码/报告）。 | task_id |
-| 6 | `ideate_paper` | 研究线与选题 | 研究起点：由研究方向构思选题，产出研究缺口、候选假设、多视角评审与实验计划。 | topic, paper_id |
-| 7 | `inject_results` | 研究线与选题 | 将复现任务的真实实验结果并入论文对应章节（实验数据→论文）。 | paper_id, task_id, section |
-| 8 | `research_verdict` | 研究线与选题 | 结果分析自旋门：根据复现产物给出 PROCEED/REFINE/PIVOT 决策建议。 | task_id |
-| 9 | `research_plan` | 研究线与选题 | 研究计划书：由选题展开成完整研究计划（RQ/假设/目标/贡献/方法/数据/ | topic, paper_id |
-| 10 | `literature_review` | 研究线与选题 | 文献综述：基于免 key OpenAlex 检索生成综述框架（代表文献/主题聚类/ | topic, paper_id |
-| 11 | `auto_title_abstract` | 论文写作 | 标题/摘要/关键词提炼：从已写正文自动生成投稿所需元数据。 | paper_id |
-| 12 | `peer_review` | 评审与质量门 | 模拟同行评审：对已有论文生成结构化审稿意见（novelty/rigor/clarity/ | paper_id |
-| 13 | `venue_suggest` | 其他 | 投稿建议：根据主题/关键词推荐目标期刊与会议（内置映射库 + 可选 LLM）。 | topic, paper_id |
-| 14 | `paper_polish` | 论文写作 | 论文润色与检查：对已有正文做质量检查并产出建议。 | paper_id, mode |
-| 15 | `compare_metrics` | 其他 | 对比表与显著性检验：汇总多个任务/基线的指标序列并做检验。 | paper_id, tasks, baseline, metric |
-| 16 | `check_novelty` | 研究线与选题 | 创新性检查：从标题/摘要抽关键词检索相似工作，给出重叠与候选差异点。 | paper_id, max_papers |
-| 17 | `package_submission` | 论文写作 | 投稿材料一键打包：把论文导出物与研究/复现产物打成 zip（含 cover letter）。 | paper_id, task_id |
-| 18 | `citation_landscape` | 研究线与选题 | 引文邻域与热度分析：围绕 DOI 或主题分析热度/年度分布/高被引代表。 | paper_id, doi_or_topic |
-| 19 | `project_memory` | 研究线与选题 | 项目进度记账：为论文/项目维护可回溯 timeline（备忘/里程碑/状态）。 | paper_id, action, note, milestone, status |
-| 20 | `review_code` | 评审与质量门 | 复现代化码静态点评：对任务下的 .py 做风格/风险/可复现性检查。 | task_id |
-| 21 | `science_list_dbs` | 科研数据连接器 | 列出当前可用的科学数据库（跨 7 大领域，共 46 个），可按领域筛选。 | domain |
-| 22 | `science_search` | 科研数据连接器 | 在指定科学数据库中进行关键词检索。 | database, query, limit |
-| 23 | `science_fetch` | 科研数据连接器 | 按记录 ID 从指定科学数据库获取单条完整记录。 | database, id, format |
-| 24 | `science_cross_lookup` | 科研数据连接器 | 跨多个科学数据库联合查询同一关键词。 | query, databases, limit |
-| 25 | `science_batch_search` | 科研数据连接器 | 批量跨库检索：在多个数据库上并行执行同一查询并汇总结果。 | query, databases, limit |
-| 26 | `ref_to_bibtex` | 引用与文献 | 按 DOI 生成 BibTeX 条目。 | doi |
-| 27 | `batch_ref_export` | 引用与文献 | 批量导出参考文献：解析文本中的 DOI/引用，转成 BibTeX 条目。 | text |
-| 28 | `recommend_papers` | 研究线与选题 | 围绕研究主题推荐论文。 | topic, limit, sources |
-| 29 | `run_panel` | 评审与质量门 | 多视角同行评审面板（7 席位：field_analyst/eic/methodology_R1/domain_R2/perspective_R3/devils_ | text, mode, journal, design, adjudications, author_response, gold_set, paper_id, layout |
-| 30 | `validate_review_intake` | 评审与质量门 | 评审准入门：校验评审请求是否满足本地评审前置条件（fail-closed）。 | intake |
-| 31 | `select_reporting_guidelines` | 引用与文献 | 按研究设计选择报告指南并做覆盖审计（非计分、带日期）。 | design, text, as_of |
-| 32 | `validate_claims_evidence` | 评审与质量门 | claim/evidence 对齐矩阵：每条 claim 判定 ALIGNED / PARTIAL / UNSUPPORTED。 | claims, evidence |
-| 33 | `review_panel_intake` | 评审与质量门 | 评审准入门（兼容旧名，等同 validate_review_intake）。 | intake |
-| 34 | `select_guidelines` | 引用与文献 | 报告指南选择（兼容旧名，等同 select_reporting_guidelines）。 | design, text, as_of |
-| 35 | `claims_evidence_matrix` | 评审与质量门 | claim/evidence 对齐矩阵（兼容旧名，等同 validate_claims_evidence）。 | claims, evidence |
-| 36 | `verify` | 评审与质量门 | claim→source 核验：解析 doc.md 中 claims + 引文（含锚点），5 类锚点分类，输出 gate_refuse。 | text, sources |
-| 37 | `gate_2_5` | 评审与质量门 | 完整性门 Stage 2.5：代码生成 → 执行之间的完整性门。 | context |
-| 38 | `gate_4_5` | 评审与质量门 | 完整性门 Stage 4.5：结果 → 论文/交付之间的完整性门。 | context |
-| 39 | `run_gates` | 评审与质量门 | 一次性跑两道完整性门（2.5 + 4.5）。 | context |
-| 40 | `request_bypass` | 评审与质量门 | fail-closed bypass：无理由拒绝放行；有理由记录放行。 | gate, reason |
-| 41 | `build_passport` | 评审与质量门 | Material Passport（per-run artifact）：含 experiment provenance + claim 审计。 | task_id, results, runs, claims, gate_results, hypothesis, negative_results, doc_text, as_of |
-| 42 | `journal_fit` | 引用与文献 | journal-fit 评分：论文与目标期刊/会议的匹配度（领域/体裁/方法/结构/合规）。 | paper_text, venue |
-| 43 | `list_disciplines` | 学科 registry | 列出当前注册的学科（自动发现，零注册即可发现）。 | domain |
-| 44 | `get_discipline` | 学科 registry | 获取指定学科的完整配置（结构体裁/引用样式/报告标准/顶刊/单位公式）。 | name |
-| 45 | `prisma_review` | 系统综述 | PRISMA 系统综述：7 阶段协议（规划→多库检索→筛选→全文评估→主题综合→引文核验→文档生成），带流程计数。 | topic, hits, databases, limit, include_keywords, exclude_keywords, paper_id, persist |
-| 46 | `convert_citation` | 引用与文献 | 引用样式转换：解析 BibTeX 条目并渲染为指定样式。 | bibtex, style |
-| 47 | `convert_citation_all` | 引用与文献 | 引用样式一键转换：BibTeX → 全部 6 种样式（APA/Chicago×2/MLA/IEEE/Vancouver）。 | bibtex |
-| 48 | `revision_coach` | 论文写作 | 修订教练：评审意见 → 结构化路线图（comment→类型 CRITICAL/MAJOR/MINOR→位置→回应计划）。 | comments_text, paper_id |
-| 49 | `rebuttal_audit` | 论文写作 | rebuttal 审计：逐条检查 rebuttal 是否回应了每条评审意见（fail-closed）。 | rebuttal_text, comments, paper_id |
-| 50 | `detect_style` | 论文写作 | 机器文风检测：hedging 密度 + 模板化句式 + 空洞连接词 → 0-100 分 + 证据列表。 | text |
-| 51 | `claim_strength` | 论文写作 | claim-strength ladder：检测表述强度（associated<predicts<causes）与无授权的强度上移。 | text |
-| 52 | `calibrate_style` | 论文写作 | 风格校准：从已有正文学习作者声音画像（句长分布/用词偏好/结构习惯）。 | text |
-| 53 | `score_style_text` | 论文写作 | 文风评分：新文本与作者画像的相似度（0-100，越高越接近作者声音）。 | text, profile |
-| 54 | `verify_citation` | 评审与质量门 | 引用核验：核验单个 DOI 是否真实存在（Crossref）。离线可用、免 key。 | doi |
-| 55 | `verify_claim` | 评审与质量门 | 主张核验：检索 OpenAlex 支持证据并判定 SUPPORTED/PARTIAL/UNSUPPORTED。离线可用、免 key。 | claim, topic, limit |
-| 56 | `verify_reference_list` | 评审与质量门 | 批量引用核验：逐条核验参考文献 DOI。离线可用、免 key。 | refs |
-| 57 | `paper_metadata` | 论文写作 | 论文元数据：经 Crossref 获取标题/作者/年份/期刊/摘要。离线可用、免 key。 | doi |
-| 58 | `citation_graph` | 引用与文献 | 引用图谱：经 OpenAlex 获取被引数与参考文献。离线可用、免 key。 | doi, depth |
-| 59 | `download_paper_pdf` | 引用与文献 | 论文 PDF 下载：经 OpenAlex OA 定位并下载开放获取 PDF。离线可用、免 key。 | doi, out_dir |
-| 60 | `scout_topic` | 研究线与选题 | 主题侦察：多源聚合检索 + 去重 + 评分排序（被引/新近度/关键词）。离线可用、免 key。 | topic, limit |
-| 61 | `scout_compare` | 研究线与选题 | 主题对比：多主题横向对比（按命中数降序）。离线可用、免 key。 | topics, limit |
-| 62 | `rag_answer` | 研究线与选题 | 检索增强问答：检索相关文献并用本地模板合成答案（无 LLM）。离线可用、免 key。 | question, topic, limit |
-| 63 | `rag_sources` | 研究线与选题 | RAG 来源：仅检索并排序相关来源（按被引降序）。离线可用、免 key。 | question, limit |
-| 64 | `find_code_for_paper` | 研究线与选题 | 论文找代码：定位论文并检索关联代码/数据集（HuggingFace/Zenodo）。离线可用、免 key。 | title, limit |
-| 65 | `link_papers_to_code` | 研究线与选题 | 主题找代码：主题论文批量关联代码/数据集。离线可用、免 key。 | topic, limit |
-| 66 | `retraction_watch` | 监测与分流 | 撤稿/更正监测 + 信任评分：检测一组文献是否已被撤稿或更正，并给可解释信任分。 | paper_id, records, databases |
-| 67 | `citation_context` | 监测与分流 | 引文上下文立场分类：判定每条引注是支持 / 对比 / 提及，附触发线索与置信度。 | sentences, paper_id |
-| 68 | `evidence_alert` | 监测与分流 | 证据流监测：把已存检索式变成自更新告警，返回本次新增命中。 | paper_id, query, databases, limit, alert_id, enabled |
-| 69 | `discovery_curve` | 监测与分流 | 迭代发现曲线 + 停止判据：逐轮检索，输出累计曲线与可辩护的饱和终止规则。 | paper_id, query, databases, max_rounds, min_new_per_round, limit |
-| 70 | `credibility_score` | 监测与分流 | 引文可信度评分：载体质量 × 引用度 × 诚信记录 × 字段完备性，附可复算 breakdown。 | paper_id, records |
-| 71 | `blinded_screening` | 评审与质量门 | 双盲独立筛选 + 冲突裁决：多筛选人 κ 一致性、冲突清单与第三方终裁。 | paper_id, records, reviewer_names, adjudications |
-| 72 | `grounded_compose` | 证据权重与源约束 | 源约束写作：按大纲从来源生成草稿，并审计每句是否绑定来源 span（有违规则阻断）。 | paper_id, sources, outline, text |
-| 73 | `screening_audit` | 评审与质量门 | 筛选决定审计日志：盲筛 κ + 冲突 + 终裁，导出可引用的 JSON/Markdown。 | paper_id, records, reviewer_names, adjudications, round_id |
-| 74 | `evidence_grade` | 证据权重与源约束 | 证据权重层：RoB2/ROBINS-I 偏倚汇总 + GRADE 确定性分级（降级/升级因素可复算）。 | paper_id, outcomes, rob |
-| 75 | `screening_triage` | 评审与质量门 | 主动学习式筛选分流：按启发式信息量排「先看谁」，并给饱和提示。 | paper_id, records, saturation_window |
-| 76 | `read` | 通用能力 | 读文件或目录（OpenCode read 语义）。 | path, offset, limit |
-| 77 | `write` | 通用能力 | 写文件到本地文件系统，已存在则覆盖（OpenCode write 语义）。 | path, content |
-| 78 | `edit` | 通用能力 | 精确查找替换文件内容（OpenCode edit 语义）。 | path, old_string, new_string, replace_all |
-| 79 | `shell` | 通用能力 | 执行 shell 命令（OpenCode shell 语义；需审批）。 | command, workdir, timeout_ms |
-| 80 | `glob` | 通用能力 | 按 glob 模式匹配文件（OpenCode glob 语义；`**` 跨层级）。 | pattern, path, hidden, limit |
-| 81 | `grep` | 通用能力 | 递归搜索文件内容，正则或字面量（OpenCode grep 语义）。 | pattern, path, include, literal, case_sensitive, context |
-| 82 | `web_fetch` | 通用能力 | 抓取 http(s) URL，返回 Markdown/纯文本/HTML（OpenCode webfetch 语义）。 | url, timeout, format |
-| 83 | `web_search` | 通用能力 | 通用网页搜索（OpenCode websearch 语义；DuckDuckGo 免 key 兜底）。 | query, limit |
-| 84 | `skill_list` | 研究工作台 | 列出已安装 Skill（~/.sciforge-opencode/skills/；桌面 skill_install 安装）。 | - |
-| 85 | `skill_read` | 研究工作台 | 读取已安装 Skill 的 SKILL.md 全文（含 frontmatter），供按需加载流程。 | name |
-| 86 | `bibtex_import` | 研究工作台 | 解析 BibTeX 文本（Zotero/文献管理器导出的 .bib）→ 文献卡片列表。 | bibtex_text |
-| 87 | `review_align` | 研究工作台 | 审稿意见与原文逐句对照：每条意见 → 最相关原句 + 行号 + 重合度。 | text, comments |
-| 88 | `csl_json_import` | 研究工作台 | 导入 Zotero CSL JSON → 文献卡片（补齐 bibtex_import 的另一半格式）。 | csl_text |
-| 89 | `archive_search` | 研究工作台 | 统一研究档案检索：跨会话、课题时间线、文献卡片、Skill 四类存储。 | query, sessions, projects, lit_cards, skills, limit |
-| 90 | `project_report` | 研究工作台 | 课题 → 结题报告骨架（Markdown）：时间线汇总、工具使用、验证率、产出清单。 | project |
-| 91 | `lit_merge` | 研究工作台 | 文献卡片去重合并：DOI 相同或标题归一化相同视为同条，字段取并集。 | cards |
-| 92 | `research_pipeline` | 开题与排期 | 开题编排：topic + 本地语料 → 研究简报（代表文献/年份覆盖/缺口/建议工具链）。 | topic, corpus |
-| 93 | `citation_extract` | 实验与数据 | 从论文文本的 References 段提取结构化引文（[n] 编号行）。 | text |
-| 94 | `text_overlap` | 实验与数据 | 两段文本重合检测：3-gram Jaccard/Dice + 公共片段（自查重复率/审稿比对）。 | a, b |
-| 95 | `gantt_plan` | 开题与排期 | 研究排期：任务/里程碑 → 甘特网格（周刻度，串行铺排）。 | tasks, start |
-| 96 | `hypothesis_list` | 开题与排期 | 列出全部科研假设及其证据与状态。 | - |
-| 97 | `hypothesis_update` | 开题与排期 | 登记/更新科研假设（status ∈ proposed/testing/supported/refuted，证据追加）。 | hid, statement, status, evidence |
-| 98 | `data_profile` | 实验与数据 | CSV 数据体检：列类型/缺失率/数值摘要/恒定列警告。 | csv_text |
-| 99 | `experiment_log` | 实验与数据 | 登记一次实验（参数/结果/指标 → JSONL 台账，可对比可导出）。 | name, params, result, metrics |
-| 100 | `experiment_list` | 实验与数据 | 实验台账列表（可按实验名过滤，最近 50 条）。 | name |
-| 101 | `df_to_latex` | 实验与数据 | CSV → LaTeX booktabs 表格（论文表格一键生成）。 | csv_text, caption, label |
-| 102 | `email_draft` | 开题与排期 | 学术邮件草稿骨架：submission（投稿信）/ rebuttal（回复审稿）/ collaboration（合作邀约）。 | kind, title, venue, context, name |
-| 103 | `abstract_check` | 开题与排期 | 摘要体检：字数/超长句/被动语态/贡献陈述缺失检查。 | abstract, word_limit |
-| 104 | `deadline_add` | 开题与排期 | 登记投稿截止日（YYYY-MM-DD），返回含倒计时的完整清单。 | venue, deadline, note |
-| 105 | `deadline_list` | 开题与排期 | 截稿日清单（按剩余天数排序，含 today）。 | - |
-| 106 | `arxiv_search` | 真实接入 | arXiv 官方 API 检索（免费无 key；需真实网络）。 | query, limit |
-| 107 | `zotero_local` | 真实接入 | 连接本机 Zotero 桌面客户端（localhost:23119）拉取最近文献条目。 | limit |
-| 108 | `zotero_save` | 真实接入 | 把文献条目写回本机 Zotero 库（connector API；需 Zotero 桌面端启动）。 | items |
-| 109 | `arxiv_download` | 真实接入 | 下载 arXiv PDF 到本地 papers 目录（路径可接 parse/reproduce 链路）。 | url_or_id, save_dir |
-| 110 | `experiment_compare` | 真实接入 | 实验对比报告：台账各实验最近一次 metrics → Markdown 对比表。 | names |
-| 111 | `arxiv_pipeline` | 真实接入 | 一键链：arXiv 检索 →（可选）下载第一篇 PDF → 结果可接 parse/引用提取。 | query, limit, download_top |
-| 112 | `experiment_report` | 真实接入 | 实验报告：对比表 + 趋势数据（每次 run 的指标时间序列，供画曲线）。 | names |
-| 113 | `zotero_status` | 真实接入 | 双向同步状态：比对工作台卡片与 Zotero 库（DOI/标题），标记已同步项。 | cards |
-| 114 | `research_sprint` | 交付与冲刺 | 研究冲刺编排：pipeline 简报 + 排期骨架 + 行动清单，一次给出可执行开题包。 | topic, corpus, weeks |
-| 115 | `report_export` | 交付与冲刺 | 把 Markdown 报告落盘为 .md / .html（html 带样式，双击即看）。 | markdown, filename, fmt |
-| 116 | `md_to_latex` | 交付与冲刺 | Markdown 报告 → LaTeX 全文（article 骨架：节/列表/强调，UTF8 中文）。 | markdown, title |
-| 117 | `perf_stats` | 交付与冲刺 | 工具调用性能档案（各工具次数/平均耗时/最大耗时/错误数；桌面端自动记录）。 | - |
-| 118 | `papers_list` | 交付与冲刺 | 列出已下载的 arXiv PDF（~/.sciforge-opencode/papers/，供 parse/reproduce 选取）。 | - |
-| 119 | `bm25_search` | 文献智能 | BM25 文献语义检索（词频饱和+长度归一，强于子串匹配）。 | query, documents, limit |
-| 120 | `citation_network` | 文献智能 | 引用网络：卡片间共享作者/标题词重合 → 边；按连接度排核心文献。 | cards |
-| 121 | `research_gaps` | 文献智能 | 多维度缺口分析：年份断层/关键词盲区/来源单一/综述缺失。 | topic, cards |
-| 122 | `overlap_matrix` | 文献智能 | N 篇文本两两 3-gram 重合矩阵（≤12 篇），高重合对预警。 | texts |
-| 123 | `t_test` | 统计分析 | Welch/配对 t 检验 + Cohen's d 效应量（实验台账外的快速显著性判断）。 | a, b, paired |
-| 124 | `disambiguate_authors` | 统计分析 | 作者消歧：姓+名首字母归一分簇，配合论文与年份跨度。 | cards |
-| 125 | `trend_analysis` | 统计分析 | 时序趋势：语料按年的高频词 + 新兴词（近两年首现）+ 衰退词（早期后消失）。 | cards, top_n |
-| 126 | `review_draft` | 统计分析 | 综述自动初稿：词共现聚类分主题 → 各节代表文献 + 引用嵌入（人工改写基底）。 | topic, cards |
-| 127 | `paper_pipeline` | 统计分析 | PDF 一键链：解析（标题/作者/分节）→ References 引文提取 → 结构化产出。 | pdf_path |
-| 128 | `keyword_extract` | 写作质检 | TF-IDF 风格关键词抽取（单文档，报告/摘要用）。 | text, top_n |
-| 129 | `readability` | 通用能力 | 可读性体检：句长分布/段落结构/长句比例/中英占比 + 改进建议。 | text |
-| 130 | `citation_density` | 写作质检 | 逐段引用密度：找出无引用的长段落（审稿自查）。 | text |
-| 131 | `corpus_stats` | 写作质检 | 文献库全景统计：年份分布 / venue Top / 作者 Top / 类型分布。 | cards |
-| 132 | `pdf_sections` | 写作质检 | PDF → 分节全文（阅读模式数据源）：标题/作者/各节文本与词数。 | pdf_path |
-| 133 | `sentence_diff` | 其他 | 两版本文本逐句对照：新增/删除/修改清单（改稿对照）。 | old, new |
-| 134 | `venue_match` | 其他 | 论文 → 候选 venue 匹配评分（标题+摘要词与 venue 定位词重合）。 | title, abstract, venues |
-| 135 | `terminology_check` | 其他 | 术语一致性：同一概念的多种写法检测（连字符/大小写/单复数变体）。 | text |
-| 136 | `ref_format_check` | 其他 | 参考文献格式一致性：编号断档/缺年份/作者风格混杂。 | references_text |
-| 137 | `outline_compare` | 其他 | 大纲 vs 实际文章比对：缺写章节/计划外章节/覆盖率。 | outline, text |
-| 138 | `claims_extractor` | 审稿辅助 | 从文本抽取可检验论断清单（claim 句 + 类型 + 可检验性粗判）。 | text |
-| 139 | `conflict_check` | 审稿辅助 | 利益冲突（COI）声明检查：声明存在性/资助说明/缺项。 | text |
-| 140 | `author_profile` | 文献智能·深度 | 作者全景：指定作者的论文/年份跨度/合作者 Top/venue 分布。 | cards, author |
-| 141 | `coauthor_graph` | 文献智能·深度 | 合作者网络：作者节点+合著边（权重=合著次数）。 | cards, top_n |
-| 142 | `title_suggest` | 文献智能·深度 | 标题生成建议：关键词 + 学术标题模式模板（6 条）。 | keywords, task |
-| 143 | `bibtex_validate` | 文献智能·深度 | BibTeX 校验：必填字段（按类型）/重复 key。 | bibtex_text |
-| 144 | `doi_validate` | 文献智能·深度 | DOI 格式与前缀 checksum 校验（批量）。 | dois |
-| 145 | `url_check` | 文献智能·深度 | 批量 URL 有效性检查（需真实网络）。 | urls, timeout |
-| 146 | `word_freq_compare` | 文献智能·深度 | 两文本词汇分布差异：各自独有高频词。 | a, b, top_n |
-| 147 | `paragraph_flow` | 文献智能·深度 | 段间衔接：衔接词密度 + 段落长度方差（结构流畅度）。 | text |
-| 148 | `limit_check` | 文献智能·深度 | 期刊限制 vs 实际：摘要字数/图数/文献数核对。 | abstract_words, figures, references, limits |
-| 149 | `author_contributions` | 文献智能·深度 | CRediT 作者贡献声明骨架（14 角色，人工确认）。 | authors, roles_hint |
-| 150 | `data_statement` | 分析与质检·进阶 | 数据可用性声明骨架（公开/按需提供）。 | has_public, repo_url, contact |
-| 151 | `code_availability` | 分析与质检·进阶 | 代码可用性声明骨架。 | has_code, repo_url |
-| 152 | `rebuttal_tracker` | 分析与质检·进阶 | 审稿意见逐条跟踪骨架（R{n}-{m} 编号 + 状态 + markdown）。 | reviews |
-| 153 | `figure_inventory` | 分析与质检·进阶 | 图表清单：正文 Figure/Table 提及位置核对。 | text |
-| 154 | `acronym_check` | 分析与质检·进阶 | 缩写首次定义检查：未定义即用的缩写清单。 | text |
-| 155 | `self_citation_rate` | 分析与质检·进阶 | 自引率（基于卡片 cited_authors 字段粗算）。 | cards, author |
-| 156 | `paraphrase_check` | 分析与质检·进阶 | 同义改写检测：句对相似度（疑似改写区间判定）。 | sent_pairs |
-| 157 | `structure_suggest` | 分析与质检·进阶 | 段落 PEEL 结构建议（Point/Evidence/Explanation/Link）。 | paragraph |
-| 158 | `pdf_table_extract` | 分析与质检·进阶 | PDF 表格启发式提取（多列数字行块）。 | pdf_path |
-| 159 | `venue_stats` | 分析与质检·进阶 | 单 venue 概览：发文量/主题词/作者。 | cards, venue |
-| 160 | `topic_outline` | 分析与质检·进阶 | 主题 → 综述大纲骨架（基于语料聚类 + 通用结构）。 | topic, cards |
-| 161 | `polish_suggest` | 分析与质检·进阶 | 改写建议清单：被动语态/超长句/模糊词。 | text |
-| 162 | `paper_notes` | 阅读与跟踪 | 阅读笔记（按论文键存储）：list/add/del。 | action, paper, note |
-| 163 | `todo_from_text` | 阅读与跟踪 | 从文本提取任务清单（TODO/待办/下一步/建议 行动项）。 | text |
-| 164 | `gap_to_search` | 阅读与跟踪 | 缺口 → 检索查询生成（每缺口产 2 条检索式：英文+中文）。 | gaps |
-| 165 | `deadlines_from_text` | 阅读与跟踪 | 从文本提取截稿日（YYYY-MM-DD + 上下文 venue 识别）。 | text |
-| 166 | `experiment_matrix` | 阅读与跟踪 | 实验参数网格：base × grid 笛卡尔积 → 实验清单（≤200 组）。 | base, grid |
-| 167 | `review_score_summary` | 阅读与跟踪 | 多审稿人评分汇总：各维度均值/区间/共识判定。 | scores |
-| 168 | `claims_validate` | 审稿深检 | 论断 vs 证据文本比对（词覆盖 → verified/partial/unverified）。 | claims, evidence_text |
-| 169 | `abstract_structure_check` | 审稿深检 | 摘要四段结构检查：背景/方法/结果/结论。 | abstract |
-| 170 | `keyword_consistency` | 审稿深检 | 关键词全文一致性：频次/首现/缺席清单。 | text, keywords |
-| 171 | `reference_recency` | 审稿深检 | 参考文献时效性：近 5 年占比/最旧/超龄计数。 | references_text, stale_years |
-| 172 | `writing_progress` | 审稿深检 | 写作进度：各章节字数 vs 计划，未写章节清单。 | outline, text |
-| 173 | `citation_balance` | 审稿深检 | 引用平衡：各段引用数分布（过密/无引段落统计）。 | text |
-| 174 | `anova_oneway` | 统计方法 | 单因素方差分析：F 统计量、平方和、eta² 效应量。 | groups |
-| 175 | `correlation_matrix` | 统计方法 | Pearson 相关矩阵：两两 r + 强弱/方向。 | variables |
-| 176 | `effect_size_ci` | 统计方法 | Cohen's d 及置信区间（正态近似）。 | mean_diff, sd_pooled, n1, n2, conf |
-| 177 | `sample_size_estimator` | 统计方法 | 两独立样本 t 检验样本量估算（每组）。 | effect_d, alpha, power |
-| 178 | `multiple_comparison_correction` | 统计方法 | 多重比较校正：Bonferroni 或 Benjamini-Hochberg（FDR）。 | p_values, method |
-| 179 | `power_analysis` | 统计方法 | 事后功效分析：给定效应量与样本量，检测出该效应的概率。 | effect_d, n1, n2, alpha |
-| 180 | `chart_spec` | 图表与可视化 | 图表规格（Vega-Lite JSON）：数据 → 可渲染 spec。 | data, chart_type, title |
-| 181 | `figure_caption_draft` | 图表与可视化 | 图注起草：图内容 + 发现 → 结构化图注 + 自查清单。 | figure_desc, finding, panel |
-| 182 | `table_to_latex_booktabs` | 图表与可视化 | 行数据 → LaTeX booktabs 表格（列对齐自动猜测，支持表注）。 | rows, header, caption, label, note |
-| 183 | `bibliometric_overview` | 文献计量 | 文献计量总览：年份分布、Lotka、Bradford、合作率。 | cards |
-| 184 | `keyword_trends` | 文献计量 | 关键词逐年趋势：每年 Top 词、新兴词、衰退词。 | cards, top_n |
-| 185 | `coauthor_metrics` | 文献计量 | 合作网络指标：密度、平均度、连通分量、桥接作者。 | cards |
-| 186 | `thesis_defense_qa` | 科研人员工具 | 答辩预测问题：按主题/发现/弱点生成分类问题 + 应对要点。 | topic, findings, weakness |
-| 187 | `research_journal_prompt` | 科研人员工具 | 研究日志提示：进展/卡点/想法/下一步 反思问题 + 模板。 | entries, period |
-| 188 | `lab_meeting_agenda` | 科研人员工具 | 组会议程：条目按类型/优先级分配时间，问题优先。 | items, minutes |
-| 189 | `factorial_design` | 实验设计 | 析因设计：因素×水平 → 运行清单（全因子/部分因子，含随机化顺序）。 | factors, randomize |
-| 190 | `randomization_check` | 实验设计 | 随机化平衡检查：各组基线变量 SMD（标准化均数差）。 | assignment, baseline |
-| 191 | `research_templates` | 研究工作台 | 列出内置科研模板（综述/实证/方法/复现/开题/预注册），含章节骨架与引导消息。 | - |
-| 192 | `research_template` | 研究工作台 | 取单个科研模板的完整内容（章节骨架 + 引导消息）。 | id |
-| 193 | `latex_outline` | 研究工作台 | 提取 LaTeX 源码的章节结构大纲（section/subsection/subsubsection，带行号）。 | tex |
-| 194 | `bibtex_from_metadata` | 研究工作台 | 由文献元数据生成 BibTeX 条目（最小合法 @article/@misc，缺字段兜底）。 | title, doi, authors, year, venue |
-| 195 | `review_prompt` | 研究工作台 | 生成「深度审稿」提示词：全文（>32k 截断）+ 本地双视角预分析，供 LLM 接续分析。 | text, claim_strength, detect_style |
-| 196 | `session_search` | 研究工作台 | 跨会话搜索（桌面端本地会话库）：大小写不敏感匹配 user/assistant/tool 条目。 | query, limit |
-| 197 | `lean_check` | 形式化验证 | Lean 4 形式化验证：对给出的 Lean 代码做真实编译校验，返回结构化诊断。 | code, timeout |
-| 198 | `lean_scaffold` | 形式化验证 | 把定理的自然语言陈述转成 Lean 4 定理骨架（:= by sorry，供人工补证明）。 | statement, context |
-| 199 | `lean_capable_disciplines` | 形式化验证 | 列出适用 Lean 4 形式化验证的学科（数学/计算机/逻辑/统计/运筹等）。 | - |
+| 1 | `reproduce_paper` | 论文复现五步闭环：解析 PDF → 复现方案 → 生成代码 → 沙箱运行比对 → 产出交付物。 | pdf_path, framework | dict |
+| 2 | `reproduce_status` | 查询论文复现任务的异步状态与阶段进度。 | task_id | dict |
+| 3 | `write_section` | 论文写作助力：按章节引导生成内容（摘要/问题/假设/符号/建模/求解/结果/参考文献/附录）。 | paper_id, section, prompt, format | dict |
+| 4 | `export_document` | 论文写作助力：将已写 doc（markdown）导出为 LaTeX / PDF / docx。 | paper_id, target | dict |
+| 5 | `get_deliverables` | 端到端交付：列出某任务（复现/写作）的交付物清单（图/数据/源码/报告）。 | task_id | dict |
+| 6 | `ideate_paper` | 研究起点：由研究方向构思选题，产出研究缺口、候选假设、多视角评审与实验计划。 | topic, paper_id | dict |
+| 7 | `inject_results` | 将复现任务的真实实验结果并入论文对应章节（实验数据→论文）。 | paper_id, task_id, section | dict |
+| 8 | `research_verdict` | 结果分析自旋门：根据复现产物给出 PROCEED/REFINE/PIVOT 决策建议。 | task_id | dict |
+| 9 | `research_plan` | 研究计划书：由选题展开成完整研究计划（RQ/假设/目标/贡献/方法/数据/ | topic, paper_id | dict |
+| 10 | `literature_review` | 文献综述：基于免 key OpenAlex 检索生成综述框架（代表文献/主题聚类/ | topic, paper_id | dict |
+| 11 | `auto_title_abstract` | 标题/摘要/关键词提炼：从已写正文自动生成投稿所需元数据。 | paper_id | dict |
+| 12 | `peer_review` | 模拟同行评审：对已有论文生成结构化审稿意见（novelty/rigor/clarity/ | paper_id | dict |
+| 13 | `venue_suggest` | 投稿建议：根据主题/关键词推荐目标期刊与会议（内置映射库 + 可选 LLM）。 | topic, paper_id | dict |
+| 14 | `paper_polish` | 论文润色与检查：对已有正文做质量检查并产出建议。 | paper_id, mode | dict |
+| 15 | `compare_metrics` | 对比表与显著性检验：汇总多个任务/基线的指标序列并做检验。 | paper_id, tasks, baseline, metric | dict |
+| 16 | `check_novelty` | 创新性检查：从标题/摘要抽关键词检索相似工作，给出重叠与候选差异点。 | paper_id, max_papers | dict |
+| 17 | `package_submission` | 投稿材料一键打包：把论文导出物与研究/复现产物打成 zip（含 cover letter）。 | paper_id, task_id | dict |
+| 18 | `citation_landscape` | 引文邻域与热度分析：围绕 DOI 或主题分析热度/年度分布/高被引代表。 | paper_id, doi_or_topic | dict |
+| 19 | `project_memory` | 项目进度记账：为论文/项目维护可回溯 timeline（备忘/里程碑/状态）。 | paper_id, action, note, milestone, status | dict |
+| 20 | `review_code` | 复现代化码静态点评：对任务下的 .py 做风格/风险/可复现性检查。 | task_id | dict |
+| 21 | `science_list_dbs` | 列出当前可用的科学数据库（跨 7 大领域，共 46 个），可按领域筛选。 | domain | dict |
+| 22 | `science_search` | 在指定科学数据库中进行关键词检索。 | database, query, limit | dict |
+| 23 | `science_fetch` | 按记录 ID 从指定科学数据库获取单条完整记录。 | database, id, format | dict |
+| 24 | `science_cross_lookup` | 跨多个科学数据库联合查询同一关键词。 | query, databases, limit | dict |
+| 25 | `science_batch_search` | 批量跨库检索：在多个数据库上并行执行同一查询并汇总结果。 | query, databases, limit | dict |
+| 26 | `ref_to_bibtex` | 按 DOI 生成 BibTeX 条目。 | doi | dict |
+| 27 | `batch_ref_export` | 批量导出参考文献：解析文本中的 DOI/引用，转成 BibTeX 条目。 | text | dict |
+| 28 | `recommend_papers` | 围绕研究主题推荐论文。 | topic, limit, sources | dict |
+| 29 | `run_panel` | 多视角同行评审面板（7 席位：field_analyst/eic/methodology_R1/domain_R2/perspective_R3/devils_advocate/editorial_synthesizer）。 | text, mode, journal, design, adjudications, author_response, gold_set, paper_id, layout | dict |
+| 30 | `validate_review_intake` | 评审准入门：校验评审请求是否满足本地评审前置条件（fail-closed）。 | intake | dict |
+| 31 | `select_reporting_guidelines` | 按研究设计选择报告指南并做覆盖审计（非计分、带日期）。 | design, text, as_of | dict |
+| 32 | `validate_claims_evidence` | claim/evidence 对齐矩阵：每条 claim 判定 ALIGNED / PARTIAL / UNSUPPORTED。 | claims, evidence | dict |
+| 33 | `review_panel_intake` | 评审准入门（兼容旧名，等同 validate_review_intake）。 | intake | dict |
+| 34 | `select_guidelines` | 报告指南选择（兼容旧名，等同 select_reporting_guidelines）。 | design, text, as_of | dict |
+| 35 | `claims_evidence_matrix` | claim/evidence 对齐矩阵（兼容旧名，等同 validate_claims_evidence）。 | claims, evidence | dict |
+| 36 | `verify` | claim→source 核验：解析 doc.md 中 claims + 引文（含锚点），5 类锚点分类，输出 gate_refuse。 | text, sources | dict |
+| 37 | `gate_2_5` | 完整性门 Stage 2.5：代码生成 → 执行之间的完整性门。 | context | dict |
+| 38 | `gate_4_5` | 完整性门 Stage 4.5：结果 → 论文/交付之间的完整性门。 | context | dict |
+| 39 | `run_gates` | 一次性跑两道完整性门（2.5 + 4.5）。 | context | dict |
+| 40 | `request_bypass` | fail-closed bypass：无理由拒绝放行；有理由记录放行。 | gate, reason | dict |
+| 41 | `build_passport` | Material Passport（per-run artifact）：含 experiment provenance + claim 审计。 | task_id, results, runs, claims, gate_results, hypothesis, negative_results, doc_text, as_of | dict |
+| 42 | `journal_fit` | journal-fit 评分：论文与目标期刊/会议的匹配度（领域/体裁/方法/结构/合规）。 | paper_text, venue | dict |
+| 43 | `list_disciplines` | 列出当前注册的学科（自动发现，零注册即可发现）。 | domain | dict |
+| 44 | `get_discipline` | 获取指定学科的完整配置（结构体裁/引用样式/报告标准/顶刊/单位公式）。 | name | dict |
+| 45 | `prisma_review` | PRISMA 系统综述：7 阶段协议（规划→多库检索→筛选→全文评估→主题综合→引文核验→文档生成），带流程计数。 | topic, hits, databases, limit, include_keywords, exclude_keywords, paper_id, persist | dict |
+| 46 | `convert_citation` | 引用样式转换：解析 BibTeX 条目并渲染为指定样式。 | bibtex, style | dict |
+| 47 | `convert_citation_all` | 引用样式一键转换：BibTeX → 全部 6 种样式（APA/Chicago×2/MLA/IEEE/Vancouver）。 | bibtex | dict |
+| 48 | `revision_coach` | 修订教练：评审意见 → 结构化路线图（comment→类型 CRITICAL/MAJOR/MINOR→位置→回应计划）。 | comments_text, paper_id | dict |
+| 49 | `rebuttal_audit` | rebuttal 审计：逐条检查 rebuttal 是否回应了每条评审意见（fail-closed）。 | rebuttal_text, comments, paper_id | dict |
+| 50 | `detect_style` | 机器文风检测：hedging 密度 + 模板化句式 + 空洞连接词 → 0-100 分 + 证据列表。 | text | dict |
+| 51 | `claim_strength` | claim-strength ladder：检测表述强度（associated<predicts<causes）与无授权的强度上移。 | text | dict |
+| 52 | `calibrate_style` | 风格校准：从已有正文学习作者声音画像（句长分布/用词偏好/结构习惯）。 | text | dict |
+| 53 | `score_style_text` | 文风评分：新文本与作者画像的相似度（0-100，越高越接近作者声音）。 | text, profile | dict |
+| 54 | `verify_citation` | 引用核验：核验单个 DOI 是否真实存在（Crossref）。离线可用、免 key。 | doi | dict |
+| 55 | `verify_claim` | 主张核验：检索 OpenAlex 支持证据并判定 SUPPORTED/PARTIAL/UNSUPPORTED。离线可用、免 key。 | claim, topic, limit | dict |
+| 56 | `verify_reference_list` | 批量引用核验：逐条核验参考文献 DOI。离线可用、免 key。 | refs | dict |
+| 57 | `paper_metadata` | 论文元数据：经 Crossref 获取标题/作者/年份/期刊/摘要。离线可用、免 key。 | doi | dict |
+| 58 | `citation_graph` | 引用图谱：经 OpenAlex 获取被引数与参考文献。离线可用、免 key。 | doi, depth | dict |
+| 59 | `download_paper_pdf` | 论文 PDF 下载：经 OpenAlex OA 定位并下载开放获取 PDF。离线可用、免 key。 | doi, out_dir | dict |
+| 60 | `scout_topic` | 主题侦察：多源聚合检索 + 去重 + 评分排序（被引/新近度/关键词）。离线可用、免 key。 | topic, limit | dict |
+| 61 | `scout_compare` | 主题对比：多主题横向对比（按命中数降序）。离线可用、免 key。 | topics, limit | dict |
+| 62 | `rag_answer` | 检索增强问答：检索相关文献并用本地模板合成答案（无 LLM）。离线可用、免 key。 | question, topic, limit | dict |
+| 63 | `rag_sources` | RAG 来源：仅检索并排序相关来源（按被引降序）。离线可用、免 key。 | question, limit | dict |
+| 64 | `find_code_for_paper` | 论文找代码：定位论文并检索关联代码/数据集（HuggingFace/Zenodo）。离线可用、免 key。 | title, limit | dict |
+| 65 | `link_papers_to_code` | 主题找代码：主题论文批量关联代码/数据集。离线可用、免 key。 | topic, limit | dict |
+| 66 | `retraction_watch` | 撤稿/更正监测 + 信任评分：检测一组文献是否已被撤稿或更正，并给可解释信任分。 | paper_id, records, databases | dict |
+| 67 | `citation_context` | 引文上下文立场分类：判定每条引注是支持 / 对比 / 提及，附触发线索与置信度。 | sentences, paper_id | dict |
+| 68 | `evidence_alert` | 证据流监测：把已存检索式变成自更新告警，返回本次新增命中。 | paper_id, query, databases, limit, alert_id, enabled | dict |
+| 69 | `discovery_curve` | 迭代发现曲线 + 停止判据：逐轮检索，输出累计曲线与可辩护的饱和终止规则。 | paper_id, query, databases, max_rounds, min_new_per_round, limit | dict |
+| 70 | `credibility_score` | 引文可信度评分：载体质量 × 引用度 × 诚信记录 × 字段完备性，附可复算 breakdown。 | paper_id, records | dict |
+| 71 | `blinded_screening` | 双盲独立筛选 + 冲突裁决：多筛选人 κ 一致性、冲突清单与第三方终裁。 | paper_id, records, reviewer_names, adjudications | dict |
+| 72 | `grounded_compose` | 源约束写作：按大纲从来源生成草稿，并审计每句是否绑定来源 span（有违规则阻断）。 | paper_id, sources, outline, text | dict |
+| 73 | `screening_audit` | 筛选决定审计日志：盲筛 κ + 冲突 + 终裁，导出可引用的 JSON/Markdown。 | paper_id, records, reviewer_names, adjudications, round_id | dict |
+| 74 | `evidence_grade` | 证据权重层：RoB2/ROBINS-I 偏倚汇总 + GRADE 确定性分级（降级/升级因素可复算）。 | paper_id, outcomes, rob | dict |
+| 75 | `screening_triage` | 主动学习式筛选分流：按启发式信息量排「先看谁」，并给饱和提示。 | paper_id, records, saturation_window | dict |
+| 76 | `read` | 读文件或目录（OpenCode read 语义）。 | path, offset, limit | dict |
+| 77 | `write` | 写文件到本地文件系统，已存在则覆盖（OpenCode write 语义）。 | path, content | dict |
+| 78 | `edit` | 精确查找替换文件内容（OpenCode edit 语义）。 | path, old_string, new_string, replace_all | dict |
+| 79 | `shell` | 执行 shell 命令（OpenCode shell 语义；需审批）。 | command, workdir, timeout_ms | dict |
+| 80 | `glob` | 按 glob 模式匹配文件（OpenCode glob 语义；`**` 跨层级）。 | pattern, path, hidden, limit | dict |
+| 81 | `grep` | 递归搜索文件内容，正则或字面量（OpenCode grep 语义）。 | pattern, path, include, literal, case_sensitive, context | dict |
+| 82 | `web_fetch` | 抓取 http(s) URL，返回 Markdown/纯文本/HTML（OpenCode webfetch 语义）。 | url, timeout, format | dict |
+| 83 | `web_search` | 通用网页搜索（OpenCode websearch 语义；DuckDuckGo 免 key 兜底）。 | query, limit | dict |
+| 84 | `skill_list` | 列出已安装 Skill（~/.sciforge-desktop/skills/；桌面 skill_install 安装）。 | （无） | dict |
+| 85 | `skill_read` | 读取已安装 Skill 的 SKILL.md 全文（含 frontmatter），供按需加载流程。 | name | dict |
+| 86 | `bibtex_import` | 解析 BibTeX 文本（Zotero/文献管理器导出的 .bib）→ 文献卡片列表。 | bibtex_text | dict |
+| 87 | `review_align` | 审稿意见与原文逐句对照：每条意见 → 最相关原句 + 行号 + 重合度。 | text, comments | dict |
+| 88 | `csl_json_import` | 导入 Zotero CSL JSON → 文献卡片（补齐 bibtex_import 的另一半格式）。 | csl_text | dict |
+| 89 | `archive_search` | 统一研究档案检索：跨会话、课题时间线、文献卡片、Skill 四类存储。 | query, sessions, projects, lit_cards, skills, limit | dict |
+| 90 | `project_report` | 课题 → 结题报告骨架（Markdown）：时间线汇总、工具使用、验证率、产出清单。 | project | dict |
+| 91 | `lit_merge` | 文献卡片去重合并：DOI 相同或标题归一化相同视为同条，字段取并集。 | cards | dict |
+| 92 | `research_pipeline` | 开题编排：topic + 本地语料 → 研究简报（代表文献/年份覆盖/缺口/建议工具链）。 | topic, corpus | dict |
+| 93 | `citation_extract` | 从论文文本的 References 段提取结构化引文（[n] 编号行）。 | text | dict |
+| 94 | `text_overlap` | 两段文本重合检测：3-gram Jaccard/Dice + 公共片段（自查重复率/审稿比对）。 | a, b | dict |
+| 95 | `gantt_plan` | 研究排期：任务/里程碑 → 甘特网格（周刻度，串行铺排）。 | tasks, start | dict |
+| 96 | `hypothesis_list` | 列出全部科研假设及其证据与状态。 | （无） | dict |
+| 97 | `hypothesis_update` | 登记/更新科研假设（status ∈ proposed/testing/supported/refuted，证据追加）。 | hid, statement, status, evidence | dict |
+| 98 | `data_profile` | CSV 数据体检：列类型/缺失率/数值摘要/恒定列警告。 | csv_text | dict |
+| 99 | `experiment_log` | 登记一次实验（参数/结果/指标 → JSONL 台账，可对比可导出）。 | name, params, result, metrics | dict |
+| 100 | `experiment_list` | 实验台账列表（可按实验名过滤，最近 50 条）。 | name | dict |
+| 101 | `df_to_latex` | CSV → LaTeX booktabs 表格（论文表格一键生成）。 | csv_text, caption, label | dict |
+| 102 | `email_draft` | 学术邮件草稿骨架：submission（投稿信）/ rebuttal（回复审稿）/ collaboration（合作邀约）。 | kind, title, venue, context, name | dict |
+| 103 | `abstract_check` | 摘要体检：字数/超长句/被动语态/贡献陈述缺失检查。 | abstract, word_limit | dict |
+| 104 | `deadline_add` | 登记投稿截止日（YYYY-MM-DD），返回含倒计时的完整清单。 | venue, deadline, note | dict |
+| 105 | `deadline_list` | 截稿日清单（按剩余天数排序，含 today）。 | （无） | dict |
+| 106 | `arxiv_search` | arXiv 官方 API 检索（免费无 key；需真实网络）。 | query, limit | dict |
+| 107 | `zotero_local` | 连接本机 Zotero 桌面客户端（localhost:23119）拉取最近文献条目。 | limit | dict |
+| 108 | `zotero_save` | 把文献条目写回本机 Zotero 库（connector API；需 Zotero 桌面端启动）。 | items | dict |
+| 109 | `arxiv_download` | 下载 arXiv PDF 到本地 papers 目录（路径可接 parse/reproduce 链路）。 | url_or_id, save_dir | dict |
+| 110 | `experiment_compare` | 实验对比报告：台账各实验最近一次 metrics → Markdown 对比表。 | names | dict |
+| 111 | `arxiv_pipeline` | 一键链：arXiv 检索 →（可选）下载第一篇 PDF → 结果可接 parse/引用提取。 | query, limit, download_top | dict |
+| 112 | `experiment_report` | 实验报告：对比表 + 趋势数据（每次 run 的指标时间序列，供画曲线）。 | names | dict |
+| 113 | `zotero_status` | 双向同步状态：比对工作台卡片与 Zotero 库（DOI/标题），标记已同步项。 | cards | dict |
+| 114 | `research_sprint` | 研究冲刺编排：pipeline 简报 + 排期骨架 + 行动清单，一次给出可执行开题包。 | topic, corpus, weeks | dict |
+| 115 | `report_export` | 把 Markdown 报告落盘为 .md / .html（html 带样式，双击即看）。 | markdown, filename, fmt | dict |
+| 116 | `md_to_latex` | Markdown 报告 → LaTeX 全文（article 骨架：节/列表/强调，UTF8 中文）。 | markdown, title | dict |
+| 117 | `perf_stats` | 工具调用性能档案（各工具次数/平均耗时/最大耗时/错误数；桌面端自动记录）。 | （无） | dict |
+| 118 | `papers_list` | 列出已下载的 arXiv PDF（~/.sciforge-desktop/papers/，供 parse/reproduce 选取）。 | （无） | dict |
+| 119 | `bm25_search` | BM25 文献语义检索（词频饱和+长度归一，强于子串匹配）。 | query, documents, limit | dict |
+| 120 | `citation_network` | 引用网络：卡片间共享作者/标题词重合 → 边；按连接度排核心文献。 | cards | dict |
+| 121 | `research_gaps` | 多维度缺口分析：年份断层/关键词盲区/来源单一/综述缺失。 | topic, cards | dict |
+| 122 | `overlap_matrix` | N 篇文本两两 3-gram 重合矩阵（≤12 篇），高重合对预警。 | texts | dict |
+| 123 | `t_test` | Welch/配对 t 检验 + Cohen's d 效应量（实验台账外的快速显著性判断）。 | a, b, paired | dict |
+| 124 | `disambiguate_authors` | 作者消歧：姓+名首字母归一分簇，配合论文与年份跨度。 | cards | dict |
+| 125 | `trend_analysis` | 时序趋势：语料按年的高频词 + 新兴词（近两年首现）+ 衰退词（早期后消失）。 | cards, top_n | dict |
+| 126 | `review_draft` | 综述自动初稿：词共现聚类分主题 → 各节代表文献 + 引用嵌入（人工改写基底）。 | topic, cards | dict |
+| 127 | `paper_pipeline` | PDF 一键链：解析（标题/作者/分节）→ References 引文提取 → 结构化产出。 | pdf_path | dict |
+| 128 | `keyword_extract` | TF-IDF 风格关键词抽取（单文档，报告/摘要用）。 | text, top_n | dict |
+| 129 | `readability` | 可读性体检：句长分布/段落结构/长句比例/中英占比 + 改进建议。 | text | dict |
+| 130 | `citation_density` | 逐段引用密度：找出无引用的长段落（审稿自查）。 | text | dict |
+| 131 | `corpus_stats` | 文献库全景统计：年份分布 / venue Top / 作者 Top / 类型分布。 | cards | dict |
+| 132 | `pdf_sections` | PDF → 分节全文（阅读模式数据源）：标题/作者/各节文本与词数。 | pdf_path | dict |
+| 133 | `sentence_diff` | 两版本文本逐句对照：新增/删除/修改清单（改稿对照）。 | old, new | dict |
+| 134 | `venue_match` | 论文 → 候选 venue 匹配评分（标题+摘要词与 venue 定位词重合）。 | title, abstract, venues | dict |
+| 135 | `terminology_check` | 术语一致性：同一概念的多种写法检测（连字符/大小写/单复数变体）。 | text | dict |
+| 136 | `ref_format_check` | 参考文献格式一致性：编号断档/缺年份/作者风格混杂。 | references_text | dict |
+| 137 | `outline_compare` | 大纲 vs 实际文章比对：缺写章节/计划外章节/覆盖率。 | outline, text | dict |
+| 138 | `claims_extractor` | 从文本抽取可检验论断清单（claim 句 + 类型 + 可检验性粗判）。 | text | dict |
+| 139 | `conflict_check` | 利益冲突（COI）声明检查：声明存在性/资助说明/缺项。 | text | dict |
+| 140 | `author_profile` | 作者全景：指定作者的论文/年份跨度/合作者 Top/venue 分布。 | cards, author | dict |
+| 141 | `coauthor_graph` | 合作者网络：作者节点+合著边（权重=合著次数）。 | cards, top_n | dict |
+| 142 | `title_suggest` | 标题生成建议：关键词 + 学术标题模式模板（6 条）。 | keywords, task | dict |
+| 143 | `bibtex_validate` | BibTeX 校验：必填字段（按类型）/重复 key。 | bibtex_text | dict |
+| 144 | `doi_validate` | DOI 格式与前缀 checksum 校验（批量）。 | dois | dict |
+| 145 | `url_check` | 批量 URL 有效性检查（需真实网络）。 | urls, timeout | dict |
+| 146 | `word_freq_compare` | 两文本词汇分布差异：各自独有高频词。 | a, b, top_n | dict |
+| 147 | `paragraph_flow` | 段间衔接：衔接词密度 + 段落长度方差（结构流畅度）。 | text | dict |
+| 148 | `limit_check` | 期刊限制 vs 实际：摘要字数/图数/文献数核对。 | abstract_words, figures, references, limits | dict |
+| 149 | `author_contributions` | CRediT 作者贡献声明骨架（14 角色，人工确认）。 | authors, roles_hint | dict |
+| 150 | `data_statement` | 数据可用性声明骨架（公开/按需提供）。 | has_public, repo_url, contact | dict |
+| 151 | `code_availability` | 代码可用性声明骨架。 | has_code, repo_url | dict |
+| 152 | `rebuttal_tracker` | 审稿意见逐条跟踪骨架（R{n}-{m} 编号 + 状态 + markdown）。 | reviews | dict |
+| 153 | `figure_inventory` | 图表清单：正文 Figure/Table 提及位置核对。 | text | dict |
+| 154 | `acronym_check` | 缩写首次定义检查：未定义即用的缩写清单。 | text | dict |
+| 155 | `self_citation_rate` | 自引率（基于卡片 cited_authors 字段粗算）。 | cards, author | dict |
+| 156 | `paraphrase_check` | 同义改写检测：句对相似度（疑似改写区间判定）。 | sent_pairs | dict |
+| 157 | `structure_suggest` | 段落 PEEL 结构建议（Point/Evidence/Explanation/Link）。 | paragraph | dict |
+| 158 | `pdf_table_extract` | PDF 表格启发式提取（多列数字行块）。 | pdf_path | dict |
+| 159 | `venue_stats` | 单 venue 概览：发文量/主题词/作者。 | cards, venue | dict |
+| 160 | `topic_outline` | 主题 → 综述大纲骨架（基于语料聚类 + 通用结构）。 | topic, cards | dict |
+| 161 | `polish_suggest` | 改写建议清单：被动语态/超长句/模糊词。 | text | dict |
+| 162 | `paper_notes` | 阅读笔记（按论文键存储）：list/add/del。 | action, paper, note | dict |
+| 163 | `todo_from_text` | 从文本提取任务清单（TODO/待办/下一步/建议 行动项）。 | text | dict |
+| 164 | `gap_to_search` | 缺口 → 检索查询生成（每缺口产 2 条检索式：英文+中文）。 | gaps | dict |
+| 165 | `deadlines_from_text` | 从文本提取截稿日（YYYY-MM-DD + 上下文 venue 识别）。 | text | dict |
+| 166 | `experiment_matrix` | 实验参数网格：base × grid 笛卡尔积 → 实验清单（≤200 组）。 | base, grid | dict |
+| 167 | `review_score_summary` | 多审稿人评分汇总：各维度均值/区间/共识判定。 | scores | dict |
+| 168 | `claims_validate` | 论断 vs 证据文本比对（词覆盖 → verified/partial/unverified）。 | claims, evidence_text | dict |
+| 169 | `abstract_structure_check` | 摘要四段结构检查：背景/方法/结果/结论。 | abstract | dict |
+| 170 | `keyword_consistency` | 关键词全文一致性：频次/首现/缺席清单。 | text, keywords | dict |
+| 171 | `reference_recency` | 参考文献时效性：近 5 年占比/最旧/超龄计数。 | references_text, stale_years | dict |
+| 172 | `writing_progress` | 写作进度：各章节字数 vs 计划，未写章节清单。 | outline, text | dict |
+| 173 | `citation_balance` | 引用平衡：各段引用数分布（过密/无引段落统计）。 | text | dict |
+| 174 | `anova_oneway` | 单因素方差分析：F 统计量、平方和、eta² 效应量。 | groups | dict |
+| 175 | `correlation_matrix` | Pearson 相关矩阵：两两 r + 强弱/方向。 | variables | dict |
+| 176 | `effect_size_ci` | Cohen's d 及置信区间（正态近似）。 | mean_diff, sd_pooled, n1, n2, conf | dict |
+| 177 | `sample_size_estimator` | 两独立样本 t 检验样本量估算（每组）。 | effect_d, alpha, power | dict |
+| 178 | `multiple_comparison_correction` | 多重比较校正：Bonferroni 或 Benjamini-Hochberg（FDR）。 | p_values, method | dict |
+| 179 | `power_analysis` | 事后功效分析：给定效应量与样本量，检测出该效应的概率。 | effect_d, n1, n2, alpha | dict |
+| 180 | `chart_spec` | 图表规格（Vega-Lite JSON）：数据 → 可渲染 spec。 | data, chart_type, title | dict |
+| 181 | `figure_caption_draft` | 图注起草：图内容 + 发现 → 结构化图注 + 自查清单。 | figure_desc, finding, panel | dict |
+| 182 | `table_to_latex_booktabs` | 行数据 → LaTeX booktabs 表格（列对齐自动猜测，支持表注）。 | rows, header, caption, label, note | dict |
+| 183 | `bibliometric_overview` | 文献计量总览：年份分布、Lotka、Bradford、合作率。 | cards | dict |
+| 184 | `keyword_trends` | 关键词逐年趋势：每年 Top 词、新兴词、衰退词。 | cards, top_n | dict |
+| 185 | `coauthor_metrics` | 合作网络指标：密度、平均度、连通分量、桥接作者。 | cards | dict |
+| 186 | `thesis_defense_qa` | 答辩预测问题：按主题/发现/弱点生成分类问题 + 应对要点。 | topic, findings, weakness | dict |
+| 187 | `research_journal_prompt` | 研究日志提示：进展/卡点/想法/下一步 反思问题 + 模板。 | entries, period | dict |
+| 188 | `lab_meeting_agenda` | 组会议程：条目按类型/优先级分配时间，问题优先。 | items, minutes | dict |
+| 189 | `factorial_design` | 析因设计：因素×水平 → 运行清单（全因子/部分因子，含随机化顺序）。 | factors, randomize | dict |
+| 190 | `randomization_check` | 随机化平衡检查：各组基线变量 SMD（标准化均数差）。 | assignment, baseline | dict |
+| 191 | `meta_analysis_pooled` | 元分析汇总效应量：逆方差加权 + DerSimonian-Laird τ² + Q/I² 异质性。 | effects, variances, method | dict |
+| 192 | `funnel_plot_data` | 漏斗图数据 + Egger 回势检验（发表偏倚）。 | effects, ses | dict |
+| 193 | `heterogeneity_subgroup` | 亚组分析：按亚组汇总 + 组间 Q 检验。 | effects, variances, subgroups | dict |
+| 194 | `forest_plot_rows` | 森林图行数据（各研究效应+CI，供表格/图表渲染）。 | effects, cis, labels | dict |
+| 195 | `bayes_factor_t` | 独立样本 t 检验的 JZS 贝叶斯因子 BF₁₀。 | t_stat, n1, n2, prior_scale | dict |
+| 196 | `credible_interval_estimate` | 后验可信区间（正态近似）。 | post_mean, post_sd, cred | dict |
+| 197 | `bayesian_update_beta` | Beta-Binomial 共轭更新：先验 + 数据 → 后验均值/95% 可信区间。 | prior_alpha, prior_beta, successes, trials | dict |
+| 198 | `ols_regression` | 多元线性回归（OLS，纯 Python）：系数/SE/t/R²。 | X, y, feature_names | dict |
+| 199 | `logistic_regression` | 逻辑回归（梯度下降）：标准化系数/几率比/准确率/AUC。 | X, y, feature_names, iterations, lr | dict |
+| 200 | `survival_km` | Kaplan-Meier 生存曲线（+两组 log-rank 检验）。 | times, events, groups | dict |
+| 201 | `classification_report` | 分类评估：混淆矩阵 + 每类 P/R/F1 + 宏平均。 | y_true, y_pred, labels | dict |
+| 202 | `cross_validation_scores` | 交叉验证汇总：均值/SD/95%CI + 稳定性。 | scores_folds, metric | dict |
+| 203 | `learning_curve_data` | 学习曲线诊断：过拟合/欠拟合/是否需要更多数据。 | train_sizes, train_scores, val_scores | dict |
+| 204 | `ablation_summary` | 消融实验汇总：各组件移除后相对基线的变化 + 贡献排序。 | baseline, ablations, higher_is_better | dict |
+| 205 | `bootstrap_ci` | Bootstrap 置信区间（百分位法，可复现）。 | data, stat, n_boot, conf | dict |
+| 206 | `permutation_test` | 置换检验（非参数）：均值差 → p 值。 | a, b, n_perm, alternative | dict |
+| 207 | `sensitivity_analysis` | 敏感性分析：各假设变动对结果的影响 → 关键假设。 | base_result, scenarios, threshold_pct | dict |
+| 208 | `outlier_detect` | 异常值检测：IQR / Z-score / 改进 Z-score（MAD）。 | values, method, threshold | dict |
+| 209 | `missing_data_plan` | 缺失数据处置：各列缺失模式 → 推荐处理（删除/插补/多重插补）。 | data | dict |
+| 210 | `data_normalization` | 数据标准化：z-score / min-max / robust。 | data, method | dict |
+| 211 | `reproducibility_checklist` | 可复现性清单（ACM/NeurIPS 风格）：逐项核对，给缺失项与优先级。 | study | dict |
+| 212 | `environment_lock_summary` | 环境锁定摘要：包版本 → 可复现风险 + requirements 文本。 | packages | dict |
+| 213 | `seed_strategy` | 随机种子策略：fixed / multi / bootstrap → 种子列表与报告模板。 | n_runs, method | dict |
+| 214 | `notebook_cleanup_guide` | Notebook 整理：硬编码路径/分散导入/魔术命令/残留错误 → 清理清单。 | cells | dict |
+| 215 | `ethics_checklist` | 伦理清单：按研究类型生成必审项。 | study_type, involves_human, involves_animal, involves_data | dict |
+| 216 | `consent_form_draft` | 知情同意书骨架（需 IRB 审核）。 | study_title, procedures, risks, benefits, duration | dict |
+| 217 | `ai_use_disclosure` | AI 使用披露声明（按用途生成符合期刊要求的声明）。 | uses | dict |
+| 218 | `budget_draft` | 经费预算草案：分项 → 汇总/占比/超支警告 + Markdown 表。 | items, total_cap, currency | dict |
+| 219 | `grant_timeline` | 基金时间线：里程碑 → 按年/季度铺排。 | milestones, start, years | dict |
+| 220 | `academic_translate_check` | 译文核对：数字/单位保留、句子数对齐、疑似漏译。 | source, translation, lang_pair | dict |
+| 221 | `terminology_glossary` | 从对齐文本抽术语表候选（需人工确认）。 | source, translation, pairs | dict |
+| 222 | `pseudocode_to_text` | 结构化算法描述 → 可读伪代码（Markdown）。 | algorithm | dict |
+| 223 | `complexity_estimate` | 复杂度估算：嵌套循环 → 大 O。 | loop_structure | dict |
+| 224 | `algorithm_describe` | 从代码抽算法要点 → 论文可用的自然语言描述骨架。 | code, name | dict |
+| 225 | `acf_pacf` | ACF + PACF（Durbin-Levinson）：AR/MA 定阶辅助。 | data, max_lag | dict |
+| 226 | `stationarity_check` | 平稳性检验（ADF 简化版）：t 统计量 + 平稳/非平稳结论与差分建议。 | data | dict |
+| 227 | `change_point_detect` | 变点检测（均值二元分割）：分割点、两侧均值、显著性。 | data, min_seg | dict |
+| 228 | `seasonal_profile` | 季节性剖析：季节指数、峰谷位置、季节强度。 | data, period | dict |
+| 229 | `forecast_accuracy` | 预测精度：MAE/RMSE/MAPE/sMAPE + 方向命中率。 | actual, forecast | dict |
+| 230 | `morans_i` | 全局 Moran's I：空间自相关（z 分数与聚集/分散判定）。 | values, weights | dict |
+| 231 | `lisa_clusters` | 局部 Moran（LISA）：热点/冷点/异点分类与近似 p 值。 | values, weights | dict |
+| 232 | `point_pattern_stats` | 点格局：最近邻指数（Clark-Evans R）判定聚集/均匀/随机。 | points, study_area | dict |
+| 233 | `permutation_importance_report` | 置换重要性汇总：Δ 分数排名与归一化贡献。 | baseline_score, perturbed | dict |
+| 234 | `partial_dependence_shape` | 部分依赖曲线形态：单调/平台/阈值/U 型 + 解释句。 | grid, predictions, feature | dict |
+| 235 | `error_analysis_slices` | 分片错误分析：各 slice 准确率、最差分片、公平性提示。 | examples | dict |
+| 236 | `beta_binomial_update` | Beta-二项共轭更新：后验、均值、95% 可信区间。 | prior_alpha, prior_beta, successes, trials | dict |
+| 237 | `normal_normal_update` | 正态-正态共轭更新：闭式后验均值/sd/95% CI。 | prior_mean, prior_sd, data_mean, data_sd, n | dict |
+| 238 | `posterior_predictive_normal` | 后验预测分布：新数据均值/区间（参数不确定+噪声）。 | post_mean, post_sd, sigma, n_future | dict |
+| 239 | `cox_ph_fit` | Cox 比例风险（Breslow + Newton）：HR、se、z、p、95% CI。 | data, max_iter | dict |
+| 240 | `concordance_index` | Harrell's C-index：风险分与生存时间一致性。 | risk_scores, times, events | dict |
+| 241 | `risk_of_bias_robin2` | RoB 2 偏倚风险：五域判定 → 总体判定。 | domains, overall_override | dict |
+| 242 | `prisma_flow_counts` | PRISMA 2020 流程计数：逐级核对 + 去重率/产出率。 | records_identified, duplicates_removed, screened, excluded_at_screen, fulltext_assessed, excluded_at_fulltext, studies_included | dict |
+| 243 | `preregistration_checklist` | 预注册完整性清单（OSF 风格）：逐项核对与缺失项。 | registration | dict |
+| 244 | `sequential_analysis_check` | 成组序贯设计：期中次数 → 各次 Z 边界（Pocock/OBF）。 | n_looks, spending | dict |
+| 245 | `fft_spectrum_peaks` | 频谱峰值：DFT 功率谱 + 主峰频率/周期（信号周期、年周期探测）。 | data, fs, top_k | dict |
+| 246 | `welch_psd` | Welch 平均周期图：分段 Hann 窗降方差功率谱。 | data, segment, fs | dict |
+| 247 | `spectral_entropy` | 谱熵：功率谱分布香农熵（归一化 0-1），信号复杂度/混沌度。 | data | dict |
+| 248 | `cross_correlation_lag` | 互相关：最佳滞后与相关系数（lead/lag 时滞分析）。 | x, y, max_lag | dict |
+| 249 | `network_centrality` | 网络中心性：度/接近/中介中心性，找 hub 与 bridge。 | edges | dict |
+| 250 | `community_label_propagation` | 标签传播社区发现：分组 + 模块度。 | edges, max_iter | dict |
+| 251 | `graph_clustering_coeff` | 网络聚类系数（局部/全局）+ 平均度：小世界判断。 | edges | dict |
+| 252 | `graph_shortest_path_stats` | 最短路统计：直径、平均路径长度、连通分量数。 | edges | dict |
+| 253 | `topic_coherence_umass` | 主题一致性（UMass coherence）：主题内词对共现对数概率。 | topics, docs | dict |
+| 254 | `keyword_cooccurrence_map` | 关键词共现：窗口共现计数 + PMI 关联边表（CiteSpace 式）。 | texts, keywords, window | dict |
+| 255 | `text_similarity_pairwise` | 文本两两相似度（TF-IDF 余弦）：重复/抄袭/聚类。 | texts | dict |
+| 256 | `named_entity_heuristic` | 启发式实体抽取：年份/数字单位/DOI/arXiv/邮箱/大写词组。 | text | dict |
+| 257 | `power_two_proportions` | 两比例比较样本量：每组 n（z 检验，Cohen h）。 | p1, p2, alpha, power | dict |
+| 258 | `power_correlation` | 相关检验功效：给 r 求 n / 给 n 求功效（Fisher z）。 | r, n, alpha, power | dict |
+| 259 | `power_anova_approx` | 单因素 ANOVA 样本量（Cohen f，近似式）。 | k, f, alpha, power | dict |
+| 260 | `ks_test_distribution` | KS 拟合优度：数据 vs 正态/均匀/指数（D + 渐近 p）。 | data, dist | dict |
+| 261 | `roc_auc_score` | ROC-AUC（Mann-Whitney 秩和，处理并列）+ Hanley-McNeil SE。 | scores, labels | dict |
+| 262 | `cronbach_alpha` | Cronbach's α：量表内部一致性（受试者×题项矩阵）。 | items | dict |
+| 263 | `cohens_kappa` | Cohen's κ：两评分者分类一致性（校正随机一致）。 | rater_a, rater_b | dict |
+| 264 | `icc_reliability` | ICC(2,1) 绝对一致：多评分者连续变量信度。 | subjects | dict |
+| 265 | `research_templates` | 列出内置科研模板（综述/实证/方法/复现/开题/预注册），含章节骨架与引导消息。 | （无） | dict |
+| 266 | `research_template` | 取单个科研模板的完整内容（章节骨架 + 引导消息）。 | id | dict |
+| 267 | `latex_outline` | 提取 LaTeX 源码的章节结构大纲（section/subsection/subsubsection，带行号）。 | tex | dict |
+| 268 | `bibtex_from_metadata` | 由文献元数据生成 BibTeX 条目（最小合法 @article/@misc，缺字段兜底）。 | title, doi, authors, year, venue | dict |
+| 269 | `review_prompt` | 生成「深度审稿」提示词：全文（>32k 截断）+ 本地双视角预分析，供 LLM 接续分析。 | text, claim_strength, detect_style | dict |
+| 270 | `session_search` | 跨会话搜索（桌面端本地会话库）：大小写不敏感匹配 user/assistant/tool 条目。 | query, limit | dict |
+| 271 | `lean_check` | Lean 4 形式化验证：对给出的 Lean 代码做真实编译校验，返回结构化诊断。 | code, timeout | dict |
+| 272 | `lean_scaffold` | 把定理的自然语言陈述转成 Lean 4 定理骨架（:= by sorry，供人工补证明）。 | statement, context | dict |
+| 273 | `lean_capable_disciplines` | 列出适用 Lean 4 形式化验证的学科（数学/计算机/逻辑/统计/运筹等）。 | （无） | dict |
+
+## 复现闭环（2）
+
+### `reproduce_paper(pdf_path: str, framework: str = ...)`
+
+论文复现五步闭环：解析 PDF → 复现方案 → 生成代码 → 沙箱运行比对 → 产出交付物。
+
+Args: pdf_path: 论文 PDF 的本地绝对路径。 framework: 生成代码框架，`pytorch` 或 `tensorflow`，默认 pytorch。
+
+### `reproduce_status(task_id: str)`
+
+查询论文复现任务的异步状态与阶段进度。
+
+## 论文写作（12）
+
+### `write_section(paper_id: str, section: str, prompt: str, format: str = ...)`
+
+论文写作助力：按章节引导生成内容（摘要/问题/假设/符号/建模/求解/结果/参考文献/附录）。
+
+Args: paper_id: 论文/项目标识。 section: 章节名，如 abstract/introduction/problem/assumptions/notation/ modeling/solution/results/references/appendix。 prompt: 该章节的写作引导/要点。 format: 输出格式，`latex` 或 `markdown`。
+
+### `export_document(paper_id: str, target: str = ...)`
+
+论文写作助力：将已写 doc（markdown）导出为 LaTeX / PDF / docx。
+
+Args: paper_id: 论文/项目标识。 target: 导出目标，`pdf` 或 `docx`（LaTeX 源始终生成）。
+
+### `auto_title_abstract(paper_id: str)`
+
+标题/摘要/关键词提炼：从已写正文自动生成投稿所需元数据。
+
+Args: paper_id: 论文/项目标识（产物存 projects/{paper_id}/research/metadata.*）。
+
+### `paper_polish(paper_id: str, mode: str = ...)`
+
+论文润色与检查：对已有正文做质量检查并产出建议。
+
+Args: paper_id: 论文/项目标识。 mode: 检查模式，`completeness`(完整性) / `consistency`(一致性) / `grammar`(语言润色)，默认 completeness。
+
+### `package_submission(paper_id: str, task_id: str = ...)`
+
+投稿材料一键打包：把论文导出物与研究/复现产物打成 zip（含 cover letter）。
+
+Args: paper_id: 论文/项目标识。 task_id: 可选，一并打包该复现任务的代码/数据/图表。
+
+### `revision_coach(comments_text: str, paper_id: str = ...)`
+
+修订教练：评审意见 → 结构化路线图（comment→类型 CRITICAL/MAJOR/MINOR→位置→回应计划）。
+
+Args: comments_text: 评审意见原文（多条意见用编号/空行分隔）。 paper_id: 可选，给定时落盘 rebuttal_plan.json。
+
+Returns: dict：{ok, total, roadmap, summary}。
+
+### `rebuttal_audit(rebuttal_text: str, comments: str, paper_id: str = ...)`
+
+rebuttal 审计：逐条检查 rebuttal 是否回应了每条评审意见（fail-closed）。
+
+Args: rebuttal_text: rebuttal 草稿全文。 comments: 评审意见原文。 paper_id: 可选，给定时落盘 rebuttal_audit.json。
+
+Returns: dict：{ok, total, addressed, unaddressed, coverage, pass}。
+
+### `detect_style(text: str)`
+
+机器文风检测：hedging 密度 + 模板化句式 + 空洞连接词 → 0-100 分 + 证据列表。
+
+Args: text: 待检文本（论文正文或章节）。
+
+Returns: dict：{ok, score, sentences, metrics, evidence}。分数越高越像机器生成。
+
+### `claim_strength(text: str)`
+
+claim-strength ladder：检测表述强度（associated<predicts<causes）与无授权的强度上移。
+
+Args: text: 待检文本。
+
+Returns: dict：{ok, max_level, claims, escalations}。
+
+### `calibrate_style(text: str)`
+
+风格校准：从已有正文学习作者声音画像（句长分布/用词偏好/结构习惯）。
+
+Args: text: 已有正文（如 doc.md 全文）。
+
+Returns: dict：{ok, sentences, tokens, structure}。画像可用于 score_style_text 评分。
+
+### `score_style_text(text: str, profile: dict)`
+
+文风评分：新文本与作者画像的相似度（0-100，越高越接近作者声音）。
+
+Args: text: 待评文本。 profile: calibrate_style 产出的画像 dict。
+
+Returns: dict：{ok, score, components, verdict}。
+
+### `paper_metadata(doi: str)`
+
+论文元数据：经 Crossref 获取标题/作者/年份/期刊/摘要。离线可用、免 key。
+
+Args: doi: 论文 DOI。
+
+Returns: dict：{ok, title, authors, year, venue, doi, url, abstract, notes}。
+
+## 研究线与选题（15）
+
+### `ideate_paper(topic: str, paper_id: str)`
+
+研究起点：由研究方向构思选题，产出研究缺口、候选假设、多视角评审与实验计划。
+
+Args: topic: 研究方向/主题/关键词。 paper_id: 论文/项目标识（产物存 projects/{paper_id}/research/）。
+
+### `inject_results(paper_id: str, task_id: str, section: str = ...)`
+
+将复现任务的真实实验结果并入论文对应章节（实验数据→论文）。
+
+Args: paper_id: 论文/项目标识。 task_id: 已完成复现闭环的任务 ID。 section: 注入目标章节，`results` 或 `experiments`。
+
+### `research_verdict(task_id: str)`
+
+结果分析自旋门：根据复现产物给出 PROCEED/REFINE/PIVOT 决策建议。
+
+Args: task_id: 已完成复现闭环的任务 ID。
+
+### `research_plan(topic: str, paper_id: str)`
+
+研究计划书：由选题展开成完整研究计划（RQ/假设/目标/贡献/方法/数据/ 基线/指标/消融/里程碑/风险），可复用已有 ideation/experiment plan。
+
+Args: topic: 研究方向/主题/关键词。 paper_id: 论文/项目标识（产物存 projects/{paper_id}/research/research_plan.*）。
+
+### `literature_review(topic: str, paper_id: str)`
+
+文献综述：基于免 key OpenAlex 检索生成综述框架（代表文献/主题聚类/ 研究缺口/综述结构），可直接作为 related work 素材。
+
+Args: topic: 综述主题/关键词。 paper_id: 论文/项目标识（产物存 projects/{paper_id}/research/literature_review.*）。
+
+### `check_novelty(paper_id: str, max_papers: int = ...)`
+
+创新性检查：从标题/摘要抽关键词检索相似工作，给出重叠与候选差异点。
+
+Args: paper_id: 论文/项目标识（需已有 doc.md 或 metadata.json）。 max_papers: 检索的相似论文数量上限，默认 8。
+
+### `citation_landscape(paper_id: str, doi_or_topic: str)`
+
+引文邻域与热度分析：围绕 DOI 或主题分析热度/年度分布/高被引代表。
+
+Args: paper_id: 论文/项目标识。 doi_or_topic: 目标 DOI（含 10.xxxx）或主题关键词。
+
+### `project_memory(paper_id: str, action: str = ..., note: str = ..., milestone: str = ..., status: str = ...)`
+
+项目进度记账：为论文/项目维护可回溯 timeline（备忘/里程碑/状态）。
+
+Args: paper_id: 论文/项目标识。 action: `read`(读取) / `note`(备忘) / `milestone`(里程碑) / `status`(状态)。 note: 备忘/说明文本。 milestone: 里程碑标识（如 1.0.0、方案评审）。 status: 状态描述（如 构思/实验/写作/已投稿/返修）。
+
+### `recommend_papers(topic: str, limit: int = ..., sources: list[str] | None = ...)`
+
+围绕研究主题推荐论文。
+
+Args: topic: 研究方向/主题/关键词。 limit: 返回条数上限，默认 5。 sources: 可选来源过滤，留空用默认源。
+
+### `scout_topic(topic: str, limit: int = ...)`
+
+主题侦察：多源聚合检索 + 去重 + 评分排序（被引/新近度/关键词）。离线可用、免 key。
+
+Args: topic: 检索主题/关键词。 limit: 每源检索条数上限。
+
+Returns: dict：{ok, topic, total, ranked, notes}。
+
+### `scout_compare(topics: list[str], limit: int = ...)`
+
+主题对比：多主题横向对比（按命中数降序）。离线可用、免 key。
+
+Args: topics: 主题列表。 limit: 每主题检索条数上限。
+
+Returns: dict：{ok, topics, comparison, notes}。
+
+### `rag_answer(question: str, topic: str = ..., limit: int = ...)`
+
+检索增强问答：检索相关文献并用本地模板合成答案（无 LLM）。离线可用、免 key。
+
+Args: question: 用户问题。 topic: 检索主题（为空时用问题前 80 字符）。 limit: 检索条数上限。
+
+Returns: dict：{ok, question, sources, answer, method, notes}。
+
+### `rag_sources(question: str, limit: int = ...)`
+
+RAG 来源：仅检索并排序相关来源（按被引降序）。离线可用、免 key。
+
+Args: question: 检索问题/主题。 limit: 检索条数上限。
+
+Returns: dict：{ok, question, sources, notes}。
+
+### `find_code_for_paper(title: str, limit: int = ...)`
+
+论文找代码：定位论文并检索关联代码/数据集（HuggingFace/Zenodo）。离线可用、免 key。
+
+Args: title: 论文标题。 limit: 代码检索条数上限。
+
+Returns: dict：{ok, paper, code_links, notes}。
+
+### `link_papers_to_code(topic: str, limit: int = ...)`
+
+主题找代码：主题论文批量关联代码/数据集。离线可用、免 key。
+
+Args: topic: 检索主题。 limit: 论文条数上限。
+
+Returns: dict：{ok, topic, links, notes}。
+
+## 评审与质量门（19）
+
+### `peer_review(paper_id: str)`
+
+模拟同行评审：对已有论文生成结构化审稿意见（novelty/rigor/clarity/ soundness 评分 + 推荐 + 优点/缺点/修改建议）。
+
+Args: paper_id: 论文/项目标识（产物存 projects/{paper_id}/research/peer_review.*）。
+
+### `review_code(task_id: str)`
+
+复现代化码静态点评：对任务下的 .py 做风格/风险/可复现性检查。
+
+Args: task_id: 已生成代码的复现任务 ID。
+
+### `run_panel(text: str, mode: str = ..., journal: str = ..., design: str = ..., adjudications: dict | None = ..., author_response: str = ..., gold_set: list | None = ..., paper_id: str = ..., layout: Any = ...)`
+
+多视角同行评审面板（7 席位：field_analyst/eic/methodology_R1/domain_R2/perspective_R3/devils_advocate/editorial_synthesizer）。
+
+Args: text: 论文全文（必填）。 mode: 运行模式，`full`/`quick`/`re-review`/`methodology_focus`/`calibration`，默认 full。 journal: 目标期刊名（用于 eic journal-fit），可选。 design: 研究设计描述（如 "randomized controlled trial"），用于 validators 指南选择，可选。 adjudications: CRITICAL 裁决字典 {issue_id: adjudication}，adjudication ∈ {addressed, countered, unaddressed, wontfix}。 author_response: 作者回应文本（re-review 模式用）。 gold_set: calibration 模式用的金标准集合 [{text, verdict}, ...]。 paper_id / layout: 给定时落盘 projects/{paper_id}/research/review_*.
+
+Returns: dict：{ok, verdict, phases: {phase1, phase2}, decision, ...}。
+
+### `validate_review_intake(intake: dict)`
+
+评审准入门：校验评审请求是否满足本地评审前置条件（fail-closed）。
+
+Args: intake: 评审请求字典，含 paper_id, mode, authorization, conflict_of_interest, external_services。
+
+Returns: dict：{ok, status (READY_FOR_LOCAL_REVIEW/BLOCKED), paper_id, mode, blockers, warnings}。
+
+### `validate_claims_evidence(claims: list, evidence: list)`
+
+claim/evidence 对齐矩阵：每条 claim 判定 ALIGNED / PARTIAL / UNSUPPORTED。
+
+Args: claims: [{"id", "text", "requires_evidence?"}] 或纯字符串列表。 evidence: [{"id", "text"}] 或纯字符串列表。
+
+Returns: dict：{ok, n_claims, n_evidence, matrix, summary}。
+
+### `review_panel_intake(intake: dict)`
+
+评审准入门（兼容旧名，等同 validate_review_intake）。
+
+Args: intake: 同 validate_review_intake。
+
+Returns: dict：同 validate_review_intake。
+
+### `claims_evidence_matrix(claims: list, evidence: list)`
+
+claim/evidence 对齐矩阵（兼容旧名，等同 validate_claims_evidence）。
+
+Args: claims: claim 列表。 evidence: evidence 列表。
+
+Returns: dict：同 validate_claims_evidence。
+
+### `verify(text: str, sources: dict | None = ...)`
+
+claim→source 核验：解析 doc.md 中 claims + 引文（含锚点），5 类锚点分类，输出 gate_refuse。
+
+Args: text: 待核验文本（doc.md 全文）。 sources: 可选，外部来源索引 {anchor_key: source_text}。
+
+Returns: dict：{ok, gate_refuse, findings, summary, offline}。
+
+### `gate_2_5(context: dict)`
+
+完整性门 Stage 2.5：代码生成 → 执行之间的完整性门。
+
+Args: context: {code, plan}。
+
+Returns: dict：{stage, passed, blocked_patterns, checks, bypassed}。
+
+### `gate_4_5(context: dict)`
+
+完整性门 Stage 4.5：结果 → 论文/交付之间的完整性门。
+
+Args: context: {results, runs, claims, doc_text, negative_results}。
+
+Returns: dict：{stage, passed, blocked_patterns, checks, bypassed}。
+
+### `run_gates(context: dict)`
+
+一次性跑两道完整性门（2.5 + 4.5）。
+
+Args: context: 同时包含 gate_2_5 和 gate_4_5 所需字段。
+
+Returns: dict：{"2.5": ..., "4.5": ...}。
+
+### `request_bypass(gate: dict, reason: str)`
+
+fail-closed bypass：无理由拒绝放行；有理由记录放行。
+
+Args: gate: gate_2_5/gate_4_5/run_gates 返回的 gate 字典。 reason: 放行理由（必填，fail-closed）。
+
+Returns: dict：{allowed, stage, bypassed, bypass_reason, error}。
+
+### `build_passport(task_id: str, results: dict | None = ..., runs: list | None = ..., claims: list | None = ..., gate_results: dict | None = ..., hypothesis: str = ..., negative_results: list | None = ..., doc_text: str = ..., as_of: str = ...)`
+
+Material Passport（per-run artifact）：含 experiment provenance + claim 审计。
+
+Args: task_id: 任务标识。 results: 实验结果 dict。 runs: 运行记录列表。 claims: claim 列表。 gate_results: run_gates 返回的双门结果。 hypothesis: 初始假设。 negative_results: 反面证据列表。 doc_text: 论文全文（用于 claim 审计）。 as_of: 生成日期（ISO），缺省今天。
+
+Returns: dict：Material Passport artifact。
+
+### `verify_citation(doi: str)`
+
+引用核验：核验单个 DOI 是否真实存在（Crossref）。离线可用、免 key。
+
+Args: doi: 待核验的 DOI（如 "10.1038/s41586-020-2649-2"）。
+
+Returns: dict：{ok, doi, reason, checked_at}。
+
+### `verify_claim(claim: str, topic: str = ..., limit: int = ...)`
+
+主张核验：检索 OpenAlex 支持证据并判定 SUPPORTED/PARTIAL/UNSUPPORTED。离线可用、免 key。
+
+Args: claim: 待核验的主张/论断文本。 topic: 检索主题（为空时用 claim 前 80 字符）。 limit: 检索条数上限。
+
+Returns: dict：{ok, claim, evidence, verdict, notes}。
+
+### `verify_reference_list(refs: list[str])`
+
+批量引用核验：逐条核验参考文献 DOI。离线可用、免 key。
+
+Args: refs: DOI 字符串列表。
+
+Returns: dict：{ok, total, valid, invalid, notes}。
+
+### `blinded_screening(paper_id: str, records: list, reviewer_names: list | None = ..., adjudications: dict | None = ...)`
+
+双盲独立筛选 + 冲突裁决：多筛选人 κ 一致性、冲突清单与第三方终裁。
+
+Args: paper_id: 项目标识。 records: [{"id","title","decisions":[...]}] 形式。 reviewer_names: 筛选人名（用于报告标签）。 adjudications: {"<id>": "include"|"exclude"} 终裁。
+
+Returns: dict：{ok, n_items, pairwise, conflicts, kappa_overall, agreement}。
+
+### `screening_audit(paper_id: str, records: list, reviewer_names: list | None = ..., adjudications: dict | None = ..., round_id: str = ...)`
+
+筛选决定审计日志：盲筛 κ + 冲突 + 终裁，导出可引用的 JSON/Markdown。
+
+Args: paper_id: 项目标识。 records: [{"id","title","decisions":[...]}]。 reviewer_names: 筛选人名。 adjudications: {"<id>": "include"|"exclude"} 终裁。 round_id: 轮次标识（用于审计日志）。
+
+Returns: dict：{ok, round_id, counts, decisions, markdown, kappa_overall}。
+
+### `screening_triage(paper_id: str, records: list, saturation_window: int = ...)`
+
+主动学习式筛选分流：按启发式信息量排「先看谁」，并给饱和提示。
+
+Args: paper_id: 项目标识。 records: [{"id","title","abstract","doi","cited_by","year","decisions"}]。 saturation_window: 连续排除多少条触发饱和提示。
+
+Returns: dict：{ok, queue(按 score 降序), included_count, excluded_count, unresolved_count, saturation_note, method}。
+
+## 引用与文献（9）
+
+### `ref_to_bibtex(doi: str)`
+
+按 DOI 生成 BibTeX 条目。
+
+Args: doi: DOI 标识（含 10.xxxx 前缀）。
+
+### `batch_ref_export(text: str)`
+
+批量导出参考文献：解析文本中的 DOI/引用，转成 BibTeX 条目。
+
+Args: text: 一段任意文本，内含一个或多个 DOI 或引用信息。
+
+### `select_reporting_guidelines(design: str, text: str = ..., as_of: str = ...)`
+
+按研究设计选择报告指南并做覆盖审计（非计分、带日期）。
+
+Args: design: 研究设计描述（如 "randomized controlled trial"），空则从 text 前 2000 字探测。 text: 论文正文（用于覆盖审计）。 as_of: 审计日期（ISO 格式），缺省取今天。
+
+Returns: dict：{ok, selected, probe_source, coverage, coverage_summary, text_provided, note, audit_date}。
+
+### `select_guidelines(design: str, text: str = ..., as_of: str = ...)`
+
+报告指南选择（兼容旧名，等同 select_reporting_guidelines）。
+
+Args: design: 研究设计描述。 text: 论文正文。 as_of: 审计日期。
+
+Returns: dict：同 select_reporting_guidelines。
+
+### `journal_fit(paper_text: str, venue: str)`
+
+journal-fit 评分：论文与目标期刊/会议的匹配度（领域/体裁/方法/结构/合规）。
+
+Args: paper_text: 论文全文。 venue: 目标期刊/会议名（如 Nature, Cell, NeurIPS）。
+
+Returns: dict：{ok, venue, score, breakdown, gaps, recommendations}。
+
+### `convert_citation(bibtex: str, style: str = ...)`
+
+引用样式转换：解析 BibTeX 条目并渲染为指定样式。
+
+Args: bibtex: BibTeX 条目文本（@article{...} 等）。 style: 目标样式，可选 apa / chicago-notes / chicago-author-date / mla / ieee / vancouver，默认 apa。
+
+Returns: dict：{ok, style, citation, missing}。missing 为缺字段清单（优雅降级标注 (missing)）。
+
+### `convert_citation_all(bibtex: str)`
+
+引用样式一键转换：BibTeX → 全部 6 种样式（APA/Chicago×2/MLA/IEEE/Vancouver）。
+
+Args: bibtex: BibTeX 条目文本。
+
+Returns: dict：{ok, styles: {style: rendered}, missing}。
+
+### `citation_graph(doi: str, depth: int = ...)`
+
+引用图谱：经 OpenAlex 获取被引数与参考文献。离线可用、免 key。
+
+Args: doi: 论文 DOI。 depth: 展开深度（当前实现仅一层）。
+
+Returns: dict：{ok, root, citing_count, referenced, notes}。
+
+### `download_paper_pdf(doi: str, out_dir: str = ...)`
+
+论文 PDF 下载：经 OpenAlex OA 定位并下载开放获取 PDF。离线可用、免 key。
+
+Args: doi: 论文 DOI。 out_dir: 保存目录（默认当前目录）。
+
+Returns: dict：{ok, path, source, size_bytes, notes}。
+
+## 科研数据连接器（5）
+
+### `science_list_dbs(domain: str = ...)`
+
+列出当前可用的科学数据库（跨 7 大领域，共 46 个），可按领域筛选。
+
+Args: domain: 可选领域筛选，如 literature/proteins/chemistry/genomics/ pathways/omics/datasets；留空则列出全部。
+
+### `science_search(database: str, query: str, limit: int = ...)`
+
+在指定科学数据库中进行关键词检索。
+
+Args: database: 数据库标识（如 openalex/uniprot/chembl），先用 science_list_dbs 查看全部。 query: 检索关键词。 limit: 返回条数上限，默认 5。
+
+### `science_fetch(database: str, id: str, format: str = ...)`
+
+按记录 ID 从指定科学数据库获取单条完整记录。
+
+Args: database: 数据库标识。 id: 记录 ID（如 P53_HUMAN / 1ABC / W123456789）。 format: 期望返回格式，留空用默认。
+
+### `science_cross_lookup(query: str, databases: list[str] | None = ..., limit: int = ...)`
+
+跨多个科学数据库联合查询同一关键词。
+
+Args: query: 检索关键词。 databases: 可选，限定查询的数据库列表；留空则全库搜索。 limit: 每个库返回条数上限，默认 5。
+
+### `science_batch_search(query: str, databases: list[str] | None = ..., limit: int = ...)`
+
+批量跨库检索：在多个数据库上并行执行同一查询并汇总结果。
+
+Args: query: 检索关键词。 databases: 可选，要检索的数据库列表；留空则覆盖主要库。 limit: 每个库返回条数上限，默认 10。
+
+## 学科 registry（2）
+
+### `list_disciplines(domain: str = ...)`
+
+列出当前注册的学科（自动发现，零注册即可发现）。
+
+Args: domain: 可选领域筛选，预留参数（当前忽略，供未来按领域分组）。
+
+Returns: dict：{ok, disciplines: [学科名列表]}。
+
+### `get_discipline(name: str)`
+
+获取指定学科的完整配置（结构体裁/引用样式/报告标准/顶刊/单位公式）。
+
+Args: name: 学科名（如 mathematics, physics, medicine）。
+
+Returns: dict：学科配置对象。
+
+## 系统综述（1）
+
+### `prisma_review(topic: str, hits: list[dict] | None = ..., databases: list[str] | None = ..., limit: int = ..., include_keywords: list[str] | None = ..., exclude_keywords: list[str] | None = ..., paper_id: str = ..., persist: bool = ...)`
+
+PRISMA 系统综述：7 阶段协议（规划→多库检索→筛选→全文评估→主题综合→引文核验→文档生成），带流程计数。
+
+Args: topic: 综述主题（检索查询语句）。 hits: 预取检索结果（可选，给定则跳过检索阶段）。 databases: 检索库列表（不足 3 个自动补默认库）。 limit: 每库检索条数上限，默认 10。 include_keywords: title/abstract 纳入关键词（未命中即排除）。 exclude_keywords: title/abstract 排除关键词（命中即排除）。 paper_id: 项目标识（persist=True 时落盘）。 persist: 是否落盘 prisma.json/md，默认 False。
+
+Returns: dict：{ok, topic, counts, included, themes, verification, queries, phases, notes, offline}。
+
+## 证据权重与源约束（2）
+
+### `grounded_compose(paper_id: str, sources: list, outline: list | None = ..., text: str = ...)`
+
+源约束写作：按大纲从来源生成草稿，并审计每句是否绑定来源 span（有违规则阻断）。
+
+Args: paper_id: 项目标识。 sources: 来源列表（{id, span/text} 或字符串）。 outline: [["小节标题", [句子/素材...]], ...]；缺省按来源逐条生成。 text: 直接审计既有正文（提供则跳过 draft，只做 audit）。
+
+Returns: dict：{ok, draft, violations, grounded_ratio, sentences}。 ok=False 表示存在未绑定来源的句子。
+
+### `evidence_grade(paper_id: str, outcomes: list, rob: dict | None = ...)`
+
+证据权重层：RoB2/ROBINS-I 偏倚汇总 + GRADE 确定性分级（降级/升级因素可复算）。
+
+Args: paper_id: 项目标识。 outcomes: [{outcome, design, downgrades, upgrades}]。 design: rct / cohort / case-control / case series ... downgrades: risk_of_bias / inconsistency / indirectness / imprecision / publication_bias upgrades: large_effect / dose_response / confounding_would_reduce rob: {"tool": "rob2"|"robins-i", "domains": {"D1_...": "y"|"py"|"pn"|"n"|"ni"}}。
+
+Returns: dict：{ok, rows(含 start/downgrades/upgrades/certainty), rob, summary}。
+
+## 监测与分流（5）
+
+### `retraction_watch(paper_id: str, records: list, databases: list | None = ...)`
+
+撤稿/更正监测 + 信任评分：检测一组文献是否已被撤稿或更正，并给可解释信任分。
+
+Args: paper_id: 项目标识。 records: DOI 字符串、标题字符串或 {doi,title} dict 的列表。 databases: 可选数据源白名单（联网时用）。
+
+Returns: dict：{ok, checked, retracted, corrected, suspicious, works, min_trust_score, verdict, offline}。
+
+### `citation_context(sentences: list, paper_id: str = ...)`
+
+引文上下文立场分类：判定每条引注是支持 / 对比 / 提及，附触发线索与置信度。
+
+Args: sentences: 含 [..] 引注标记的句子或段落列表。 paper_id: 可选项目标识（提供则持久化报告）。
+
+Returns: dict：{ok, spans, counts, verdict, method}。
+
+### `evidence_alert(paper_id: str, query: str = ..., databases: list | None = ..., limit: int = ..., alert_id: str = ..., enabled: bool | None = ...)`
+
+证据流监测：把已存检索式变成自更新告警，返回本次新增命中。
+
+Args: paper_id: 项目标识。 query: 检索式（alert_id 为空时用于创建监测）。 databases: 数据源白名单。 limit: 单轮条数上限。 alert_id: 既有监测 id（运行既有监测时传入）。 enabled: 传 False 停用该监测。
+
+Returns: dict：{ok, action, id, first_seen, new, new_count, cumulative_seen}。
+
+### `discovery_curve(paper_id: str, query: str, databases: list | None = ..., max_rounds: int = ..., min_new_per_round: int = ..., limit: int = ...)`
+
+迭代发现曲线 + 停止判据：逐轮检索，输出累计曲线与可辩护的饱和终止规则。
+
+Args: paper_id: 项目标识。 query: 检索式。 databases: 数据源白名单。 max_rounds: 轮数上限。 min_new_per_round: 每轮新增下限（连续 2 轮低于即判定 plateau）。 limit: 单轮条数上限。
+
+Returns: dict：{ok, rounds, total_unique, curve, new_per_round, stop_reason}。
+
+### `credibility_score(paper_id: str, records: list)`
+
+引文可信度评分：载体质量 × 引用度 × 诚信记录 × 字段完备性，附可复算 breakdown。
+
+Args: paper_id: 项目标识。 records: 文献 dict 列表（title/doi/venue/cited_by/year/authors/status）。
+
+Returns: dict：{ok, items, ranked, mean_score}（tier A/B/C）。
+
+## 通用能力（9）
+
+### `read(path: str, offset: int = ..., limit: int = ...)`
+
+读文件或目录（OpenCode read 语义）。
+
+每次返回一页：默认至多 2000 行（上限 2000），文本行带 1 基行号前缀 `N: content`；目录每行一个条目。offset/limit 分段读大文件； 返回 `next` 指示下一页起点；二进制文件报错。
+
+Args: path: 文件或目录路径。 offset: 起始行/条目（1 基），默认 1。 limit: 最大行数/条目数（默认且上限 2000）。
+
+Returns: dict：{ok, path, type, content, next, total_lines} 或 {ok: False, error}。
+
+### `write(path: str, content: str)`
+
+写文件到本地文件系统，已存在则覆盖（OpenCode write 语义）。
+
+缺失的父目录自动创建。新建文件或整体覆盖用本工具；局部修改用 edit。
+
+Args: path: 目标文件路径。 content: 要写入的内容。
+
+Returns: dict：{ok, path, existed, message} 或 {ok: False, error}。
+
+### `edit(path: str, old_string: str, new_string: str, replace_all: bool = ...)`
+
+精确查找替换文件内容（OpenCode edit 语义）。
+
+oldString 必须与文件内容精确匹配（含缩进）。默认必须唯一命中； 命中多次时需补充上下文或设 replace_all=true。0 命中时给出空白容错建议。
+
+Args: path: 要编辑的文件。 old_string: 查找并替换的精确文本。 new_string: 替换为的文本（必须与 old_string 不同）。 replace_all: 替换全部出现；默认 false（要求唯一命中）。
+
+Returns: dict：{ok, path, replacements, message} 或 {ok: False, error}。
+
+### `shell(command: str, workdir: str = ..., timeout_ms: int = ...)`
+
+执行 shell 命令（OpenCode shell 语义；需审批）。
+
+组合 stdout+stderr；全量输出落盘，返回有界尾部（截断时附全量输出路径）。
+
+Args: command: shell 命令串。 workdir: 工作目录；默认当前目录。尽量在此参数指定而非命令内 cd。 timeout_ms: 超时毫秒（1000-600000），默认 120000。
+
+Returns: dict：{ok, exit_code, duration_ms, output, truncated, full_output_path}。
+
+### `glob(pattern: str, path: str = ..., hidden: bool = ..., limit: int = ...)`
+
+按 glob 模式匹配文件（OpenCode glob 语义；`**` 跨层级）。
+
+结果按修改时间排序（常用文件优先）。跳过 .git/node_modules 等。
+
+Args: pattern: glob 模式（如 "**/*.ts"）。 path: 搜索目录；默认当前目录。 hidden: 包含隐藏文件/目录（默认 false）。 limit: 最大返回数（默认 100，上限 1000）。
+
+Returns: dict：{ok, pattern, count, files: [相对路径], truncated}。
+
+### `grep(pattern: str, path: str = ..., include: str = ..., literal: bool = ..., case_sensitive: bool = ..., context: int = ...)`
+
+递归搜索文件内容，正则或字面量（OpenCode grep 语义）。
+
+输出 `文件:行号: 内容`；默认大小写不敏感；跳过二进制与常见垃圾目录。
+
+Args: pattern: 正则或字面文本。 path: 搜索的文件或目录；默认当前目录。 include: 文件名 glob 过滤（如 "*.py" 或 "*.{ts,tsx}"）。 literal: true 时按字面量匹配（默认 false）。 case_sensitive: 大小写敏感（默认 false）。 context: 每条命中附带上下文行数（0-5，默认 0）。
+
+Returns: dict：{ok, pattern, matches: [{file, line, text}], count, truncated}。
+
+### `web_fetch(url: str, timeout: int = ..., format: str = ...)`
+
+抓取 http(s) URL，返回 Markdown/纯文本/HTML（OpenCode webfetch 语义）。
+
+HTML 默认转 Markdown（标题/链接/列表/代码/表格）；非 HTML 文本原样返回。
+
+Args: url: HTTP/HTTPS URL。 timeout: 超时秒数（5-120），默认 30。 format: text / markdown / html，默认 markdown。
+
+Returns: dict：{ok, url, final_url, status, content_type, format, bytes, text}。
+
+### `web_search(query: str, limit: int = ...)`
+
+通用网页搜索（OpenCode websearch 语义；DuckDuckGo 免 key 兜底）。
+
+Args: query: 搜索关键词。 limit: 结果上限 1-20，默认 8。
+
+Returns: dict：{ok, query, provider, results: [{title, url, snippet}], count}。
+
+### `readability(text: str)`
+
+可读性体检：句长分布/段落结构/长句比例/中英占比 + 改进建议。
+
+Args: text: 原文。
+
+Returns: dict：{ok, sentences, avg_sentence_len, paragraphs, cn_en_ratio, issues}。
+
+## 形式化验证（3）
+
+### `lean_check(code: str, timeout: int = ...)`
+
+Lean 4 形式化验证：对给出的 Lean 代码做真实编译校验，返回结构化诊断。
+
+Args: code: 完整的 Lean 4 代码（可含 import/def/theorem）。 timeout: 编译超时秒数，默认 60。
+
+Returns: dict：{ok, degraded, timed_out, diagnostics: [{severity, line, col, message}], elapsed_ms, lean_version, message}。Lean 未安装时 degraded=True 并给出安装指引。
+
+### `lean_scaffold(statement: str, context: str = ...)`
+
+把定理的自然语言陈述转成 Lean 4 定理骨架（:= by sorry，供人工补证明）。
+
+Args: statement: 定理的自然语言陈述。 context: 可选背景说明（写进注释）。
+
+Returns: dict：{ok, scaffold: Lean 4 代码文本}。纯文本转换，不联网。
+
+### `lean_capable_disciplines()`
+
+列出适用 Lean 4 形式化验证的学科（数学/计算机/逻辑/统计/运筹等）。
+
+Returns: dict：{ok, disciplines: [学科名列表], count}。
+
+## 研究工作台（14）
+
+### `skill_list()`
+
+列出已安装 Skill（~/.sciforge-desktop/skills/；桌面 skill_install 安装）。
+
+Returns: dict：{ok, skills_dir, count, skills: [{name, description, path, chars}]}。
+
+### `skill_read(name: str)`
+
+读取已安装 Skill 的 SKILL.md 全文（含 frontmatter），供按需加载流程。
+
+Args: name: Skill 名（见 skill_list）。
+
+Returns: dict：{ok, name, path, content} 或 {ok: False, error}。
+
+### `bibtex_import(bibtex_text: str)`
+
+解析 BibTeX 文本（Zotero/文献管理器导出的 .bib）→ 文献卡片列表。
+
+自写解析器：@type{key, field = {value}}，支持嵌套花括号/引号值/数字值。
+
+Args: bibtex_text: .bib 文件内容（可多条目）。
+
+Returns: dict：{ok, count, cards: [{key, type, title, authors, year, venue, doi, bibtex}]}。
+
+### `review_align(text: str, comments: list)`
+
+审稿意见与原文逐句对照：每条意见 → 最相关原句 + 行号 + 重合度。
+
+Args: text: 原文全文。 comments: 审稿意见列表（字符串或 {text} 对象数组）。
+
+Returns: dict：{ok, alignments: [{comment, line, sentence, score, weak}], count, sentences}。
+
+### `csl_json_import(csl_text: str)`
+
+导入 Zotero CSL JSON → 文献卡片（补齐 bibtex_import 的另一半格式）。
+
+Args: csl_text: CSL JSON 文本（数组或单对象）。
+
+Returns: dict：{ok, count, cards: [{key, type, title, authors, year, venue, doi, url}]}。
+
+### `archive_search(query: str, sessions: list = ..., projects: list = ..., lit_cards: list = ..., skills: list = ..., limit: int = ...)`
+
+统一研究档案检索：跨会话、课题时间线、文献卡片、Skill 四类存储。
+
+Args: query: 检索关键词。 sessions: [{name, messages: [{text, ts}]}]（可选）。 projects: [{name, timeline: [{name, text, result, ts}]}]（可选）。 lit_cards: [{title, authors, year, venue, doi}]（可选）。 skills: [{name, description}]（可选）。 limit: 命中上限，默认 30。
+
+Returns: dict：{ok, query, hits: [{kind, title, snippet, source, ts}], total}。
+
+### `project_report(project: dict)`
+
+课题 → 结题报告骨架（Markdown）：时间线汇总、工具使用、验证率、产出清单。
+
+Args: project: {name, data: {timeline: [{t, name, ok, text, ts}]}}（课题文档）。
+
+Returns: dict：{ok, markdown, path（落盘路径，可能为空）, stats}。
+
+### `lit_merge(cards: list)`
+
+文献卡片去重合并：DOI 相同或标题归一化相同视为同条，字段取并集。
+
+Args: cards: 文献卡片列表（与文献卡片库同构）。
+
+Returns: dict：{ok, count, duplicates, cards}。
+
+### `research_templates()`
+
+列出内置科研模板（综述/实证/方法/复现/开题/预注册），含章节骨架与引导消息。
+
+Returns: dict：{ok, templates: [{id, name, desc, tag, sections, kickoff}]}。
+
+### `research_template(id: str)`
+
+取单个科研模板的完整内容（章节骨架 + 引导消息）。
+
+Args: id: 模板 id（见 research_templates）。
+
+Returns: dict：{ok, template} 或 {ok: False, error}。
+
+### `latex_outline(tex: str)`
+
+提取 LaTeX 源码的章节结构大纲（section/subsection/subsubsection，带行号）。
+
+Args: tex: LaTeX 源码文本。
+
+Returns: dict：{ok, outline: [{level, title, line}], sections: int}。
+
+### `bibtex_from_metadata(title: str, doi: str = ..., authors: str = ..., year: str = ..., venue: str = ...)`
+
+由文献元数据生成 BibTeX 条目（最小合法 @article/@misc，缺字段兜底）。
+
+Args: title: 文献标题。 doi: DOI（可选）。 authors: 作者串（可选，"and" 分隔）。 year: 年份（可选）。 venue: 期刊/会议名（可选）。
+
+Returns: dict：{ok, bibtex, key}。
+
+### `review_prompt(text: str, claim_strength: dict | None = ..., detect_style: dict | None = ...)`
+
+生成「深度审稿」提示词：全文（>32k 截断）+ 本地双视角预分析，供 LLM 接续分析。
+
+Args: text: 待审全文。 claim_strength: claim_strength 工具的返回（可选）。 detect_style: detect_style 工具的返回（可选）。
+
+Returns: dict：{ok, prompt, truncated: bool, chars: int}。
+
+### `session_search(query: str, limit: int = ...)`
+
+跨会话搜索（桌面端本地会话库）：大小写不敏感匹配 user/assistant/tool 条目。
+
+Args: query: 搜索关键词（空查询报错）。 limit: 命中上限，默认 50。
+
+Returns: dict：{ok, query, hits: [{session_id, session_name, t, snippet}], total}。 无桌面会话库（纯 MCP 环境）时返回 ok=True, hits=[], note 说明。
+
+## 实验与数据（6）
+
+### `citation_extract(text: str)`
+
+从论文文本的 References 段提取结构化引文（[n] 编号行）。
+
+Args: text: 论文全文或 References 段（PDF 复制粘贴即可）。
+
+Returns: dict：{ok, count, duplicates, cards: [{key, title, year, raw}]}。
+
+### `text_overlap(a: str, b: str)`
+
+两段文本重合检测：3-gram Jaccard/Dice + 公共片段（自查重复率/审稿比对）。
+
+Args: a: 文本 A。 b: 文本 B。
+
+Returns: dict：{ok, jaccard, dice, shared_grams, level}。
+
+### `data_profile(csv_text: str)`
+
+CSV 数据体检：列类型/缺失率/数值摘要/恒定列警告。
+
+Args: csv_text: CSV 文本（含表头）。
+
+Returns: dict：{ok, rows, columns, profile: [{column, type, missing, mean...}], warnings}。
+
+### `experiment_log(name: str, params: dict = ..., result: str = ..., metrics: dict = ...)`
+
+登记一次实验（参数/结果/指标 → JSONL 台账，可对比可导出）。
+
+Args: name: 实验名。 params: 参数 dict（可选）。 result: 结论一句话（可选）。 metrics: 指标 dict（可选）。
+
+Returns: dict：{ok, experiment}。
+
+### `experiment_list(name: str = ...)`
+
+实验台账列表（可按实验名过滤，最近 50 条）。
+
+### `df_to_latex(csv_text: str, caption: str = ..., label: str = ...)`
+
+CSV → LaTeX booktabs 表格（论文表格一键生成）。
+
+Args: csv_text: CSV 文本（首行表头）。 caption: 表题（可选）。 label: LaTeX label（可选）。
+
+Returns: dict：{ok, latex, rows, columns}。
+
+## 开题与排期（8）
+
+### `research_pipeline(topic: str, corpus: dict = ...)`
+
+开题编排：topic + 本地语料 → 研究简报（代表文献/年份覆盖/缺口/建议工具链）。
+
+Args: topic: 研究主题。 corpus: {lit_cards: [...], notes: [str]}（可选）。
+
+Returns: dict：{ok, brief: {topic, top_papers, gaps, suggested_tools, ...}}。
+
+### `gantt_plan(tasks: list, start: str = ...)`
+
+研究排期：任务/里程碑 → 甘特网格（周刻度，串行铺排）。
+
+Args: tasks: [{name, weeks, milestone?}]。 start: 起始日 YYYY-MM-DD（默认今天）。
+
+Returns: dict：{ok, total_weeks, tasks: [{name, start_week, weeks, start, end, milestone}]}。
+
+### `hypothesis_list()`
+
+列出全部科研假设及其证据与状态。
+
+### `hypothesis_update(hid: str, statement: str = ..., status: str = ..., evidence: str = ...)`
+
+登记/更新科研假设（status ∈ proposed/testing/supported/refuted，证据追加）。
+
+Args: hid: 假设 ID（如 H1）。 statement: 假设陈述（新登记时必填）。 status: 状态（可选）。 evidence: 追加的证据描述（可选）。
+
+Returns: dict：{ok, hypothesis, count}。
+
+### `email_draft(kind: str, title: str = ..., venue: str = ..., context: str = ..., name: str = ...)`
+
+学术邮件草稿骨架：submission（投稿信）/ rebuttal（回复审稿）/ collaboration（合作邀约）。
+
+Args: kind: 邮件类型。 title: 论文题目/方向（可选）。 venue: 期刊或会议（可选）。 context: 背景说明（可选）。 name: 署名（可选）。
+
+Returns: dict：{ok, kind, subject, body}。
+
+### `abstract_check(abstract: str, word_limit: int = ...)`
+
+摘要体检：字数/超长句/被动语态/贡献陈述缺失检查。
+
+Args: abstract: 摘要文本。 word_limit: 字数上限，默认 250。
+
+Returns: dict：{ok, words, limit, sentences, passive_count, issues: [...]}。
+
+### `deadline_add(venue: str, deadline: str, note: str = ...)`
+
+登记投稿截止日（YYYY-MM-DD），返回含倒计时的完整清单。
+
+Args: venue: 期刊/会议名。 deadline: 截止日。 note: 备注（可选）。
+
+Returns: dict：{ok, deadlines: [{venue, deadline, days_left}]}。
+
+### `deadline_list()`
+
+截稿日清单（按剩余天数排序，含 today）。
+
+## 真实接入（8）
+
+### `arxiv_search(query: str, limit: int = ...)`
+
+arXiv 官方 API 检索（免费无 key；需真实网络）。
+
+Args: query: 检索词。 limit: 结果上限 1-20，默认 5。
+
+Returns: dict：{ok, results: [{title, url, year, authors, abstract}]} 或网络错误。
+
+### `zotero_local(limit: int = ...)`
+
+连接本机 Zotero 桌面客户端（localhost:23119）拉取最近文献条目。
+
+Args: limit: 条目上限 1-100，默认 20。
+
+Returns: dict：{ok, cards: [...]} 或不可达错误（需 Zotero 开启 Local API）。
+
+### `zotero_save(items: list)`
+
+把文献条目写回本机 Zotero 库（connector API；需 Zotero 桌面端启动）。
+
+Args: items: [{title, authors, year, doi, url}]（与文献卡片同构）。
+
+Returns: dict：{ok, saved} 或不可达错误。
+
+### `arxiv_download(url_or_id: str, save_dir: str = ...)`
+
+下载 arXiv PDF 到本地 papers 目录（路径可接 parse/reproduce 链路）。
+
+Args: url_or_id: arXiv ID（2401.12345）或含 ID 的 URL。 save_dir: 保存目录（默认 ~/.sciforge-desktop/papers/）。
+
+Returns: dict：{ok, arxiv_id, path, bytes}。
+
+### `experiment_compare(names: list = ...)`
+
+实验对比报告：台账各实验最近一次 metrics → Markdown 对比表。
+
+Args: names: 要对比的实验名列表（缺省=全部）。
+
+Returns: dict：{ok, compared, metrics, markdown}。
+
+### `arxiv_pipeline(query: str, limit: int = ..., download_top: bool = ...)`
+
+一键链：arXiv 检索 →（可选）下载第一篇 PDF → 结果可接 parse/引用提取。
+
+Args: query: 检索词。 limit: 结果上限 1-20，默认 5。 download_top: 是否下载第一篇 PDF（默认 false）。
+
+Returns: dict：{ok, results, count, download?, pdf_path?}。
+
+### `experiment_report(names: list = ...)`
+
+实验报告：对比表 + 趋势数据（每次 run 的指标时间序列，供画曲线）。
+
+Args: names: 实验名列表（缺省=全部）。
+
+Returns: dict：{ok, compare, series: {metric: {name: [{at, value}]}}, total_runs}。
+
+### `zotero_status(cards: list)`
+
+双向同步状态：比对工作台卡片与 Zotero 库（DOI/标题），标记已同步项。
+
+Args: cards: 工作台文献卡片列表。
+
+Returns: dict：{ok, count, synced, cards: [{title, in_zotero}]}。
+
+## 交付与冲刺（5）
+
+### `research_sprint(topic: str, corpus: dict = ..., weeks: int = ...)`
+
+研究冲刺编排：pipeline 简报 + 排期骨架 + 行动清单，一次给出可执行开题包。
+
+Args: topic: 研究主题。 corpus: {lit_cards, notes}（可选）。 weeks: 冲刺总周数，默认 12。
+
+Returns: dict：{ok, brief, plan: [...], actions: [...], markdown}。
+
+### `report_export(markdown: str, filename: str = ..., fmt: str = ...)`
+
+把 Markdown 报告落盘为 .md / .html（html 带样式，双击即看）。
+
+Args: markdown: 报告 Markdown 全文。 filename: 文件名主干（默认 report）。 fmt: md 或 html，默认 html。
+
+Returns: dict：{ok, path, md_path?}。
+
+### `md_to_latex(markdown: str, title: str = ...)`
+
+Markdown 报告 → LaTeX 全文（article 骨架：节/列表/强调，UTF8 中文）。
+
+Args: markdown: 报告 Markdown 全文。 title: 文档标题（可选）。
+
+Returns: dict：{ok, latex}。
+
+### `perf_stats()`
+
+工具调用性能档案（各工具次数/平均耗时/最大耗时/错误数；桌面端自动记录）。
+
+Returns: dict：{ok, tools: [{name, count, avg_ms, max_ms, errors}]}。
+
+### `papers_list()`
+
+列出已下载的 arXiv PDF（~/.sciforge-desktop/papers/，供 parse/reproduce 选取）。
+
+Returns: dict：{ok, papers: [{name, path, bytes, modified}]}。
+
+## 文献智能（4）
+
+### `bm25_search(query: str, documents: list, limit: int = ...)`
+
+BM25 文献语义检索（词频饱和+长度归一，强于子串匹配）。
+
+Args: query: 检索词（可多词）。 documents: [{id, text, ...任意元数据}]。 limit: 命中上限，默认 10。
+
+Returns: dict：{ok, hits: [{id, score, matched, doc}], total}。
+
+### `citation_network(cards: list)`
+
+引用网络：卡片间共享作者/标题词重合 → 边；按连接度排核心文献。
+
+Args: cards: [{title, authors, year, doi}]。
+
+Returns: dict：{ok, nodes, edges, core_papers: [{title, links}], isolated}。
+
+### `research_gaps(topic: str, cards: list)`
+
+多维度缺口分析：年份断层/关键词盲区/来源单一/综述缺失。
+
+Args: topic: 研究主题。 cards: 文献卡片列表。
+
+Returns: dict：{ok, gaps: [...], n_gaps}。
+
+### `overlap_matrix(texts: list)`
+
+N 篇文本两两 3-gram 重合矩阵（≤12 篇），高重合对预警。
+
+Args: texts: 文本数组。
+
+Returns: dict：{ok, high_pairs: [{a, b, jaccard, level}], n_alerts}。
+
+## 统计分析（5）
+
+### `t_test(a: list, b: list, paired: bool = ...)`
+
+Welch/配对 t 检验 + Cohen's d 效应量（实验台账外的快速显著性判断）。
+
+Args: a: 第一组数值。 b: 第二组数值。 paired: 配对检验（等长），默认 false。
+
+Returns: dict：{ok, t, df, p_approx, cohens_d, effect, significant, verdict}。
+
+### `disambiguate_authors(cards: list)`
+
+作者消歧：姓+名首字母归一分簇，配合论文与年份跨度。
+
+Args: cards: 文献卡片列表。
+
+Returns: dict：{ok, n_authors, people: [{key, papers, year_span, titles}]}。
+
+### `trend_analysis(cards: list, top_n: int = ...)`
+
+时序趋势：语料按年的高频词 + 新兴词（近两年首现）+ 衰退词（早期后消失）。
+
+Args: cards: 文献卡片列表（需覆盖 ≥2 个年份）。 top_n: 每年取前 N 高频词，默认 8。
+
+Returns: dict：{ok, years, yearly_top, emerging, fading}。
+
+### `review_draft(topic: str, cards: list)`
+
+综述自动初稿：词共现聚类分主题 → 各节代表文献 + 引用嵌入（人工改写基底）。
+
+Args: topic: 综述主题。 cards: 文献卡片（≥3 篇）。
+
+Returns: dict：{ok, markdown, themes, clustered, orphan}。
+
+### `paper_pipeline(pdf_path: str)`
+
+PDF 一键链：解析（标题/作者/分节）→ References 引文提取 → 结构化产出。
+
+Args: pdf_path: 本地 PDF 路径（可来自 papers_list/arxiv_download）。
+
+Returns: dict：{ok, title, authors, sections, references: {count, cards}}。
+
+## 审稿辅助（2）
+
+### `claims_extractor(text: str)`
+
+从文本抽取可检验论断清单（claim 句 + 类型 + 可检验性粗判）。
+
+Args: text: 原文。
+
+Returns: dict：{ok, claims: [{claim, type, has_number, checkable}], checkable_count}。
+
+### `conflict_check(text: str)`
+
+利益冲突（COI）声明检查：声明存在性/资助说明/缺项。
+
+Args: text: 论文相关段落（含 COI/Acknowledgement）。
+
+Returns: dict：{ok, has_coi_statement, has_funding_note, declares_none, issues}。
+
+## 文献智能·深度（10）
+
+### `author_profile(cards: list, author: str)`
+
+作者全景：指定作者的论文/年份跨度/合作者 Top/venue 分布。
+
+Args: cards: 文献卡片列表。 author: 作者名（模糊匹配）。
+
+Returns: dict：{ok, n_papers, year_span, papers, top_coauthors, top_venues}。
+
+### `coauthor_graph(cards: list, top_n: int = ...)`
+
+合作者网络：作者节点+合著边（权重=合著次数）。
+
+Args: cards: 文献卡片列表。 top_n: Top 合作对数量，默认 10。
+
+Returns: dict：{ok, n_authors, n_edges, top_edges, top_authors}。
+
+### `title_suggest(keywords: list, task: str = ...)`
+
+标题生成建议：关键词 + 学术标题模式模板（6 条）。
+
+Args: keywords: 关键词列表（≥2）。 task: 应用任务（可选）。
+
+Returns: dict：{ok, titles: [...]}。
+
+### `bibtex_validate(bibtex_text: str)`
+
+BibTeX 校验：必填字段（按类型）/重复 key。
+
+Args: bibtex_text: .bib 内容。
+
+Returns: dict：{ok, n_entries, issues: [...]}。
+
+### `doi_validate(dois: list)`
+
+DOI 格式与前缀 checksum 校验（批量）。
+
+Args: dois: DOI 列表。
+
+Returns: dict：{ok, count, invalid, results: [{doi, valid, ...}]}。
+
+### `url_check(urls: list, timeout: int = ...)`
+
+批量 URL 有效性检查（需真实网络）。
+
+Args: urls: URL 列表（≤30）。 timeout: 单个超时秒，默认 15。
+
+Returns: dict：{ok, count, bad, results: [{url, status, error}]}。
+
+### `word_freq_compare(a: str, b: str, top_n: int = ...)`
+
+两文本词汇分布差异：各自独有高频词。
+
+Args: a: 文本 A。 b: 文本 B。 top_n: 各取前 N，默认 10。
+
+Returns: dict：{ok, only_a, only_b}。
+
+### `paragraph_flow(text: str)`
+
+段间衔接：衔接词密度 + 段落长度方差（结构流畅度）。
+
+Args: text: 原文（空行分段）。
+
+Returns: dict：{ok, paragraphs, flow_markers, density, verdict}。
+
+### `limit_check(abstract_words: int = ..., figures: int = ..., references: int = ..., limits: dict = ...)`
+
+期刊限制 vs 实际：摘要字数/图数/文献数核对。
+
+Args: abstract_words: 实际摘要词数。 figures: 实际图数。 references: 实际文献数。 limits: {abstract_words, figures, references}（默认 250/8/60）。
+
+Returns: dict：{ok, checks: [...], limits}。
+
+### `author_contributions(authors: list, roles_hint: dict = ...)`
+
+CRediT 作者贡献声明骨架（14 角色，人工确认）。
+
+Args: authors: 作者列表。 roles_hint: {作者: [角色]}（可选，默认 Investigation）。
+
+Returns: dict：{ok, markdown, roles}。
+
+## 分析与质检·进阶（12）
+
+### `data_statement(has_public: bool = ..., repo_url: str = ..., contact: str = ...)`
+
+数据可用性声明骨架（公开/按需提供）。
+
+### `code_availability(has_code: bool = ..., repo_url: str = ...)`
+
+代码可用性声明骨架。
+
+### `rebuttal_tracker(reviews: list)`
+
+审稿意见逐条跟踪骨架（R{n}-{m} 编号 + 状态 + markdown）。
+
+Args: reviews: ["审稿人1意见文本", ...] 或 [{text}]。
+
+Returns: dict：{ok, count, items, markdown}。
+
+### `figure_inventory(text: str)`
+
+图表清单：正文 Figure/Table 提及位置核对。
+
+Args: text: 正文。
+
+Returns: dict：{ok, n_figures, declared, mentions}。
+
+### `acronym_check(text: str)`
+
+缩写首次定义检查：未定义即用的缩写清单。
+
+Args: text: 正文。
+
+Returns: dict：{ok, n_acronyms, undefined_first_use: [...]}。
+
+### `self_citation_rate(cards: list, author: str)`
+
+自引率（基于卡片 cited_authors 字段粗算）。
+
+Args: cards: 文献卡片（含 cited_authors 字段时才有效）。 author: 目标作者。
+
+Returns: dict：{ok, n_papers, n_citing_self, rate}。
+
+### `paraphrase_check(sent_pairs: list)`
+
+同义改写检测：句对相似度（疑似改写区间判定）。
+
+Args: sent_pairs: [{a, b}]。
+
+Returns: dict：{ok, pairs, n_paraphrase}。
+
+### `structure_suggest(paragraph: str)`
+
+段落 PEEL 结构建议（Point/Evidence/Explanation/Link）。
+
+Args: paragraph: 段落文本。
+
+Returns: dict：{ok, n_sentences, peel, missing, verdict}。
+
+### `pdf_table_extract(pdf_path: str)`
+
+PDF 表格启发式提取（多列数字行块）。
+
+Args: pdf_path: 本地 PDF。
+
+Returns: dict：{ok, n_tables, tables: [{rows, n_rows, n_cols}]}。
+
+### `venue_stats(cards: list, venue: str)`
+
+单 venue 概览：发文量/主题词/作者。
+
+Args: cards: 文献卡片。 venue: 期刊/会议名（模糊匹配）。
+
+Returns: dict：{ok, n_papers, year_dist, top_words, top_authors}。
+
+### `topic_outline(topic: str, cards: list)`
+
+主题 → 综述大纲骨架（基于语料聚类 + 通用结构）。
+
+Args: topic: 主题。 cards: 文献卡片。
+
+Returns: dict：{ok, outline, n_sections, based_on}。
+
+### `polish_suggest(text: str)`
+
+改写建议清单：被动语态/超长句/模糊词。
+
+Args: text: 原文。
+
+Returns: dict：{ok, n_suggestions, suggestions: [{sentence, type, suggest}]}。
+
+## 阅读与跟踪（6）
+
+### `paper_notes(action: str = ..., paper: str = ..., note: str = ...)`
+
+阅读笔记（按论文键存储）：list/add/del。
+
+Args: action: list / add / del。 paper: 论文键（arXiv ID 或标题）。 note: 笔记内容（add 时必填）。
+
+Returns: dict：{ok, notes: {论文: [{text, at}]}}。
+
+### `todo_from_text(text: str)`
+
+从文本提取任务清单（TODO/待办/下一步/建议 行动项）。
+
+Args: text: 原文。
+
+Returns: dict：{ok, todos: [{index, task, source_line}]}。
+
+### `gap_to_search(gaps: list)`
+
+缺口 → 检索查询生成（每缺口产 2 条检索式：英文+中文）。
+
+Args: gaps: 缺口列表（字符串或 {gap}）。
+
+Returns: dict：{ok, queries: [{gap, queries: [2 条]}]}。
+
+### `deadlines_from_text(text: str)`
+
+从文本提取截稿日（YYYY-MM-DD + 上下文 venue 识别）。
+
+Args: text: 原文（CFP/邮件/日程）。
+
+Returns: dict：{ok, deadlines: [{deadline, venue}]}。
+
+### `experiment_matrix(base: dict, grid: dict)`
+
+实验参数网格：base × grid 笛卡尔积 → 实验清单（≤200 组）。
+
+Args: base: 基础参数。 grid: {参数: [取值...]}。
+
+Returns: dict：{ok, count, experiments: [{params, label}]}。
+
+### `review_score_summary(scores: list)`
+
+多审稿人评分汇总：各维度均值/区间/共识判定。
+
+Args: scores: [{scores: {维度: 分}}]。
+
+Returns: dict：{ok, summary: {维度: {mean, min, max}}, overall_mean, consensus}。
+
+## 审稿深检（6）
+
+### `claims_validate(claims: list, evidence_text: str)`
+
+论断 vs 证据文本比对（词覆盖 → verified/partial/unverified）。
+
+Args: claims: 论断列表（字符串或 {claim}）。 evidence_text: 证据文本（实验/结果部分）。
+
+Returns: dict：{ok, verified, results: [{claim, coverage, status}], verdict}。
+
+### `abstract_structure_check(abstract: str)`
+
+摘要四段结构检查：背景/方法/结果/结论。
+
+Args: abstract: 摘要文本。
+
+Returns: dict：{ok, structure, missing, verdict}。
+
+### `keyword_consistency(text: str, keywords: list)`
+
+关键词全文一致性：频次/首现/缺席清单。
+
+Args: text: 原文。 keywords: 关键词列表（≤15）。
+
+Returns: dict：{ok, keywords: [{keyword, count, present}], absent, verdict}。
+
+### `reference_recency(references_text: str, stale_years: int = ...)`
+
+参考文献时效性：近 5 年占比/最旧/超龄计数。
+
+Args: references_text: References 段文本。 stale_years: 超龄阈值，默认 8。
+
+Returns: dict：{ok, recent_5y_pct, oldest, newest, stale_count, verdict}。
+
+### `writing_progress(outline: list, text: str)`
+
+写作进度：各章节字数 vs 计划，未写章节清单。
+
+Args: outline: 计划章节列表。 text: 当前正文。
+
+Returns: dict：{ok, outline_n, written_n, section_words, missing_sections, total_words}。
+
+### `citation_balance(text: str)`
+
+引用平衡：各段引用数分布（过密/无引段落统计）。
+
+Args: text: 原文（空行分段）。
+
+Returns: dict：{ok, n_paras, counts, mean, overcited_paras, uncited_paras, verdict}。
+
+## 统计方法（6）
+
+### `anova_oneway(groups: dict)`
+
+单因素方差分析：F 统计量、平方和、eta² 效应量。
+
+Args: groups: {组名: [数值…]}，≥2 组。
+
+Returns: dict：{ok, groups: {组: {n, mean, sd}}, F, df_between, df_within, eta_squared, effect_size}。
+
+### `correlation_matrix(variables: dict)`
+
+Pearson 相关矩阵：两两 r + 强弱/方向。
+
+Args: variables: {变量名: [数值…]}，各变量等长，≥2 个。
+
+Returns: dict：{ok, n, pairs: {"a~b": {r, strength, direction}}, strongest}。
+
+### `effect_size_ci(mean_diff: float, sd_pooled: float, n1: int, n2: int, conf: float = ...)`
+
+Cohen's d 及置信区间（正态近似）。
+
+Args: mean_diff: 两 组均值差。 sd_pooled: 合并标准差。 n1: 组 1 样本量。 n2: 组 2 样本量。 conf: 置信水平，默认 0.95。
+
+Returns: dict：{ok, d, ci95, se, interpretation, magnitude}。
+
+### `sample_size_estimator(effect_d: float = ..., alpha: float = ..., power: float = ...)`
+
+两独立样本 t 检验样本量估算（每组）。
+
+Args: effect_d: 预期 Cohen's d，默认 0.5（中）。 alpha: 显著性水平，默认 0.05。 power: 检验功效，默认 0.8。
+
+Returns: dict：{ok, n_per_group, total, effect_d, magnitude}。
+
+### `multiple_comparison_correction(p_values: list, method: str = ...)`
+
+多重比较校正：Bonferroni 或 Benjamini-Hochberg（FDR）。
+
+Args: p_values: 原始 p 值列表。 method: "bonferroni" 或 "bh"，默认 bh。
+
+Returns: dict：{ok, method, results: [{raw, adjusted, sig_raw, sig_adj}], n_sig_adjusted}。
+
+### `power_analysis(effect_d: float, n1: int, n2: int, alpha: float = ...)`
+
+事后功效分析：给定效应量与样本量，检测出该效应的概率。
+
+Args: effect_d: 观测到的 Cohen's d。 n1: 组 1 样本量。 n2: 组 2 样本量。 alpha: 显著性水平，默认 0.05。
+
+Returns: dict：{ok, power, adequate, verdict}。
+
+## 图表与可视化（3）
+
+### `chart_spec(data: dict, chart_type: str = ..., title: str = ...)`
+
+图表规格（Vega-Lite JSON）：数据 → 可渲染 spec。
+
+Args: data: {x: [...], y: [...]} 或 {x: [...], series: {名: [...]}}。 chart_type: auto/line/bar/point/area。 title: 图表标题。
+
+Returns: dict：{ok, chart_type, n_points, vega_lite}。
+
+### `figure_caption_draft(figure_desc: str, finding: str = ..., panel: str = ...)`
+
+图注起草：图内容 + 发现 → 结构化图注 + 自查清单。
+
+Args: figure_desc: 图的内容描述。 finding: 图显示的核心结果。 panel: 子图编号（如 "3a"）。
+
+Returns: dict：{ok, caption, checklist}。
+
+### `table_to_latex_booktabs(rows: list, header: list = ..., caption: str = ..., label: str = ..., note: str = ...)`
+
+行数据 → LaTeX booktabs 表格（列对齐自动猜测，支持表注）。
+
+Args: rows: 二维列表。 header: 表头列表（可省略）。 caption: 表题。 label: LaTeX label。 note: 表注。
+
+Returns: dict：{ok, latex, n_rows, n_cols, align}。
+
+## 文献计量（3）
+
+### `bibliometric_overview(cards: list)`
+
+文献计量总览：年份分布、Lotka、Bradford、合作率。
+
+Args: cards: 文献卡片列表。
+
+Returns: dict：{ok, n, years, top_authors, lotka_single_pub_ratio, top_venues, bradford_core_ratio, collab_rate}。
+
+### `keyword_trends(cards: list, top_n: int = ...)`
+
+关键词逐年趋势：每年 Top 词、新兴词、衰退词。
+
+Args: cards: 文献卡片（需覆盖 ≥2 个年份）。 top_n: 每年取前 N 词。
+
+Returns: dict：{ok, years, yearly_top, emerging, declining}。
+
+### `coauthor_metrics(cards: list)`
+
+合作网络指标：密度、平均度、连通分量、桥接作者。
+
+Args: cards: 文献卡片列表。
+
+Returns: dict：{ok, n_authors, n_edges, density, avg_degree, components, bridge_authors}。
+
+## 科研人员工具（3）
+
+### `thesis_defense_qa(topic: str, findings: list = ..., weakness: str = ...)`
+
+答辩预测问题：按主题/发现/弱点生成分类问题 + 应对要点。
+
+Args: topic: 论文主题。 findings: 核心发现列表（可选）。 weakness: 已知弱点（可选，会生成针对性追问）。
+
+Returns: dict：{ok, questions: {类别: [问题…]}, tips}。
+
+### `research_journal_prompt(entries: list = ..., period: str = ...)`
+
+研究日志提示：进展/卡点/想法/下一步 反思问题 + 模板。
+
+Args: entries: 本周任务条目（可选，用于统计完成率）。 period: 周期描述，默认"本周"。
+
+Returns: dict：{ok, prompts, entries_summary, template}。
+
+### `lab_meeting_agenda(items: list, minutes: int = ...)`
+
+组会议程：条目按类型/优先级分配时间，问题优先。
+
+Args: items: [{title, type: progress|problem|discussion, priority: high?}]。 minutes: 总时长，默认 60。
+
+Returns: dict：{ok, agenda: [{title, type, minutes}], markdown}。
+
+## 实验设计（2）
+
+### `factorial_design(factors: dict, randomize: bool = ...)`
+
+析因设计：因素×水平 → 运行清单（全因子/部分因子，含随机化顺序）。
+
+Args: factors: {因素: [水平…]}。 randomize: 是否随机化运行顺序。
+
+Returns: dict：{ok, design, n_runs, runs, main_effects, two_way_interactions, blocks}。
+
+### `randomization_check(assignment: dict, baseline: dict = ...)`
+
+随机化平衡检查：各组基线变量 SMD（标准化均数差）。
+
+Args: assignment: {组名: [样本id…]}。 baseline: {变量名: {样本id: 数值}}。
+
+Returns: dict：{ok, groups, baseline: {变量: {means, smd, balanced}}, verdict}。
+
+## 元分析（4）
+
+### `meta_analysis_pooled(effects: list, variances: list, method: str = ...)`
+
+元分析汇总效应量：逆方差加权 + DerSimonian-Laird τ² + Q/I² 异质性。
+
+Args: effects: 各研究效应量。 variances: 各研究方差。 method: fixed 或 random（默认）。
+
+Returns: dict：{ok, pooled_effect, se, ci95, p_approx, heterogeneity: {Q, I_squared, tau_squared}}。
+
+### `funnel_plot_data(effects: list, ses: list)`
+
+漏斗图数据 + Egger 回势检验（发表偏倚）。
+
+Args: effects: 各研究效应量。 ses: 各研究标准误。
+
+Returns: dict：{ok, points, egger: {intercept, t, bias_indicated}, asymmetry}。
+
+### `heterogeneity_subgroup(effects: list, variances: list, subgroups: list)`
+
+亚组分析：按亚组汇总 + 组间 Q 检验。
+
+Args: effects: 各研究效应量。 variances: 各研究方差。 subgroups: 各研究所属亚组名。
+
+Returns: dict：{ok, subgroups: {组: {k, pooled, ci95, I_squared}}, between_group: {Q_between, p_approx}}。
+
+### `forest_plot_rows(effects: list, cis: list, labels: list = ...)`
+
+森林图行数据（各研究效应+CI，供表格/图表渲染）。
+
+Args: effects: 各研究效应量。 cis: 各研究 CI [[lo, hi], …]。 labels: 研究标签。
+
+Returns: dict：{ok, rows: [{label, effect, ci_lo, ci_hi, significant}], x_range}。
+
+## 贝叶斯统计（3）
+
+### `bayes_factor_t(t_stat: float, n1: int, n2: int, prior_scale: float = ...)`
+
+独立样本 t 检验的 JZS 贝叶斯因子 BF₁₀。
+
+Args: t_stat: t 统计量。 n1: 组 1 样本量。 n2: 组 2 样本量。 prior_scale: Cauchy 先验尺度，默认 0.707。
+
+Returns: dict：{ok, BF10, BF01, verdict, strength}。
+
+### `credible_interval_estimate(post_mean: float, post_sd: float, cred: float = ...)`
+
+后验可信区间（正态近似）。
+
+Args: post_mean: 后验均值。 post_sd: 后验标准差。 cred: 可信水平，默认 0.95。
+
+Returns: dict：{ok, ci, excludes_zero, interpretation}。
+
+### `bayesian_update_beta(prior_alpha: float, prior_beta: float, successes: int, trials: int)`
+
+Beta-Binomial 共轭更新：先验 + 数据 → 后验均值/95% 可信区间。
+
+Args: prior_alpha: 先验 Beta α。 prior_beta: 先验 Beta β。 successes: 成功数。 trials: 试验数。
+
+Returns: dict：{ok, prior, data, posterior: {alpha, beta, mean, ci95}, shrinkage}。
+
+## 回归与生存（3）
+
+### `ols_regression(X: list, y: list, feature_names: list = ...)`
+
+多元线性回归（OLS，纯 Python）：系数/SE/t/R²。
+
+Args: X: 自变量矩阵（n×k）。 y: 因变量。 feature_names: 自变量名。
+
+Returns: dict：{ok, coefficients: [{name, beta, se, t, p_approx, significant}], r_squared, adj_r_squared}。
+
+### `logistic_regression(X: list, y: list, feature_names: list = ..., iterations: int = ..., lr: float = ...)`
+
+逻辑回归（梯度下降）：标准化系数/几率比/准确率/AUC。
+
+Args: X: 自变量矩阵。 y: 0/1 标签。 feature_names: 自变量名。 iterations: 迭代次数。 lr: 学习率。
+
+Returns: dict：{ok, coefficients: [{name, beta_std, odds_ratio}], accuracy, auc}。
+
+### `survival_km(times: list, events: list, groups: list = ...)`
+
+Kaplan-Meier 生存曲线（+两组 log-rank 检验）。
+
+Args: times: 生存时间。 events: 事件指示（1=事件，0=删失）。 groups: 组别（两组时做 log-rank）。
+
+Returns: dict：{ok, curve 或 groups: {组: {curve, median}}, logrank: {chi2, p_approx}}。
+
+## ML 实验评估（4）
+
+### `classification_report(y_true: list, y_pred: list, labels: list = ...)`
+
+分类评估：混淆矩阵 + 每类 P/R/F1 + 宏平均。
+
+Args: y_true: 真实标签。 y_pred: 预测标签。 labels: 标签列表（可省略）。
+
+Returns: dict：{ok, accuracy, macro_f1, confusion_matrix, per_class, worst_class}。
+
+### `cross_validation_scores(scores_folds: list, metric: str = ...)`
+
+交叉验证汇总：均值/SD/95%CI + 稳定性。
+
+Args: scores_folds: 各折得分。 metric: 指标名。
+
+Returns: dict：{ok, mean, sd, ci95, folds, stability}。
+
+### `learning_curve_data(train_sizes: list, train_scores: list, val_scores: list)`
+
+学习曲线诊断：过拟合/欠拟合/是否需要更多数据。
+
+Args: train_sizes: 训练规模。 train_scores: 训练得分。 val_scores: 验证得分。
+
+Returns: dict：{ok, diagnosis, final_gap, more_data_helps, advice}。
+
+### `ablation_summary(baseline: dict, ablations: dict, higher_is_better: bool = ...)`
+
+消融实验汇总：各组件移除后相对基线的变化 + 贡献排序。
+
+Args: baseline: {指标: 基线值}。 ablations: {组件名: {指标: 值}}。 higher_is_better: 指标越大越好（默认）。
+
+Returns: dict：{ok, ranked: [{ablation, 指标: {ablation, delta, pct}}], most_important}。
+
+## 稳健性分析（3）
+
+### `bootstrap_ci(data: list, stat: str = ..., n_boot: int = ..., conf: float = ...)`
+
+Bootstrap 置信区间（百分位法，可复现）。
+
+Args: data: 观测值。 stat: mean 或 median。 n_boot: 重抽样次数。 conf: 置信水平。
+
+Returns: dict：{ok, point, ci, boot_se, bias}。
+
+### `permutation_test(a: list, b: list, n_perm: int = ..., alternative: str = ...)`
+
+置换检验（非参数）：均值差 → p 值。
+
+Args: a: 组 A。 b: 组 B。 n_perm: 置换次数。 alternative: two-sided / greater / less。
+
+Returns: dict：{ok, observed_diff, p, significant}。
+
+### `sensitivity_analysis(base_result: float, scenarios: dict, threshold_pct: float = ...)`
+
+敏感性分析：各假设变动对结果的影响 → 关键假设。
+
+Args: base_result: 基准结果。 scenarios: {假设名: 变动后结果}。 threshold_pct: 变动阈值（%），默认 10。
+
+Returns: dict：{ok, scenarios: [{assumption, change_pct, critical}], critical_assumptions, robust}。
+
+## 数据清洗（3）
+
+### `outlier_detect(values: list, method: str = ..., threshold: float = ...)`
+
+异常值检测：IQR / Z-score / 改进 Z-score（MAD）。
+
+Args: values: 数值列表。 method: iqr（默认）/ zscore / mad。 threshold: 阈值（IQR 默认 1.5，z 默认 3）。
+
+Returns: dict：{ok, outliers: [{index, value}], n_outliers, outlier_pct, advice}。
+
+### `missing_data_plan(data: dict)`
+
+缺失数据处置：各列缺失模式 → 推荐处理（删除/插补/多重插补）。
+
+Args: data: {列名: [值或 None…]}。
+
+Returns: dict：{ok, columns: {列: {missing, pct}}, overall_missing_pct, recommendations}。
+
+### `data_normalization(data: list, method: str = ...)`
+
+数据标准化：z-score / min-max / robust。
+
+Args: data: 数值列表。 method: zscore（默认）/ minmax / robust。
+
+Returns: dict：{ok, normalized, params, advice}。
+
+## 可复现性（4）
+
+### `reproducibility_checklist(study: dict)`
+
+可复现性清单（ACM/NeurIPS 风格）：逐项核对，给缺失项与优先级。
+
+Args: study: {data_statement, code_url, environment, seeds, hardware, hyperparameters, metrics_defined, statistics, compute_cost, ethics, preregistered, negative_results, involves_human}。
+
+Returns: dict：{ok, score, done, missing, verdict, priority}。
+
+### `environment_lock_summary(packages: dict)`
+
+环境锁定摘要：包版本 → 可复现风险 + requirements 文本。
+
+Args: packages: {包名: 版本 或 "any"}。
+
+Returns: dict：{ok, requirements, risks, verdict}。
+
+### `seed_strategy(n_runs: int = ..., method: str = ...)`
+
+随机种子策略：fixed / multi / bootstrap → 种子列表与报告模板。
+
+Args: n_runs: 运行次数（multi 时）。 method: fixed / multi / bootstrap。
+
+Returns: dict：{ok, method, seeds, report}。
+
+### `notebook_cleanup_guide(cells: list)`
+
+Notebook 整理：硬编码路径/分散导入/魔术命令/残留错误 → 清理清单。
+
+Args: cells: [{type: code|md, source, outputs?}]。
+
+Returns: dict：{ok, issues, duplicate_imports, verdict}。
+
+## 研究伦理（3）
+
+### `ethics_checklist(study_type: str = ..., involves_human: bool = ..., involves_animal: bool = ..., involves_data: bool = ...)`
+
+伦理清单：按研究类型生成必审项。
+
+Args: study_type: 研究类型描述。 involves_human: 涉及人类受试者。 involves_animal: 涉及动物。 involves_data: 涉及数据（隐私/许可）。
+
+Returns: dict：{ok, items: [{item, level}], n_required, verdict}。
+
+### `consent_form_draft(study_title: str, procedures: str, risks: str = ..., benefits: str = ..., duration: str = ...)`
+
+知情同意书骨架（需 IRB 审核）。
+
+Args: study_title: 研究标题。 procedures: 受试者要做的事。 risks: 风险描述。 benefits: 收益描述。 duration: 时长。
+
+Returns: dict：{ok, markdown, warning}。
+
+### `ai_use_disclosure(uses: list)`
+
+AI 使用披露声明（按用途生成符合期刊要求的声明）。
+
+Args: uses: 用途列表：语言润色 / 数据分析 / 代码辅助 / 图像生成 / 文献检索。
+
+Returns: dict：{ok, statement, models_to_disclose}。
+
+## 经费与基金（2）
+
+### `budget_draft(items: list, total_cap: float = ..., currency: str = ...)`
+
+经费预算草案：分项 → 汇总/占比/超支警告 + Markdown 表。
+
+Args: items: [{name, category, amount, note?}]。 total_cap: 总上限。 currency: 币种。
+
+Returns: dict：{ok, total, by_category, cap_warning, markdown}。
+
+### `grant_timeline(milestones: list, start: str = ..., years: int = ...)`
+
+基金时间线：里程碑 → 按年/季度铺排。
+
+Args: milestones: [{name, month: 1-36, deliverable?}]。 start: 起始日期（可选）。 years: 项目年数。
+
+Returns: dict：{ok, milestones, by_year, markdown}。
+
+## 学术翻译（2）
+
+### `academic_translate_check(source: str, translation: str, lang_pair: str = ...)`
+
+译文核对：数字/单位保留、句子数对齐、疑似漏译。
+
+Args: source: 原文。 translation: 译文。 lang_pair: 语言对。
+
+Returns: dict：{ok, issues, repeated_terms_to_check, verdict}。
+
+### `terminology_glossary(source: str, translation: str, pairs: int = ...)`
+
+从对齐文本抽术语表候选（需人工确认）。
+
+Args: source: 原文。 translation: 译文。 pairs: 候选数。
+
+Returns: dict：{ok, source_terms, translation_candidates}。
+
+## 代码与算法（3）
+
+### `pseudocode_to_text(algorithm: dict)`
+
+结构化算法描述 → 可读伪代码（Markdown）。
+
+Args: algorithm: {name, inputs, outputs, steps: [str | {text, indent}]}。
+
+Returns: dict：{ok, markdown, n_steps, latex_hint}。
+
+### `complexity_estimate(loop_structure: dict)`
+
+复杂度估算：嵌套循环 → 大 O。
+
+Args: loop_structure: {levels: [{size, body_cost}]}。
+
+Returns: dict：{ok, time_complexity, space_complexity}。
+
+### `algorithm_describe(code: str, name: str = ...)`
+
+从代码抽算法要点 → 论文可用的自然语言描述骨架。
+
+Args: code: Python 代码。 name: 算法名（可省略）。
+
+Returns: dict：{ok, functions, n_loops, max_loop_nesting, recursive, description_skeleton}。
+
+## 时间序列（5）
+
+### `acf_pacf(data: list, max_lag: int = ...)`
+
+ACF + PACF（Durbin-Levinson）：AR/MA 定阶辅助。
+
+Args: data: list: 时间序列数值列表 max_lag: int = 12: 最大滞后 Returns: dict：见实现。
+
+### `stationarity_check(data: list)`
+
+平稳性检验（ADF 简化版）：t 统计量 + 平稳/非平稳结论与差分建议。
+
+Args: data: list: 时间序列数值列表 Returns: dict：见实现。
+
+### `change_point_detect(data: list, min_seg: int = ...)`
+
+变点检测（均值二元分割）：分割点、两侧均值、显著性。
+
+Args: data: list: 时间序列数值列表 min_seg: int = 5: 最小段长 Returns: dict：见实现。
+
+### `seasonal_profile(data: list, period: int = ...)`
+
+季节性剖析：季节指数、峰谷位置、季节强度。
+
+Args: data: list: 时间序列数值列表 period: int = 12: 周期长度 Returns: dict：见实现。
+
+### `forecast_accuracy(actual: list, forecast: list)`
+
+预测精度：MAE/RMSE/MAPE/sMAPE + 方向命中率。
+
+Args: actual: list: 真实值 forecast: list: 预测值（等长） Returns: dict：见实现。
+
+## 空间分析（3）
+
+### `morans_i(values: dict, weights: dict)`
+
+全局 Moran's I：空间自相关（z 分数与聚集/分散判定）。
+
+Args: values: dict: {id: 数值} weights: dict: {id: {邻居id: 权重}} Returns: dict：见实现。
+
+### `lisa_clusters(values: dict, weights: dict)`
+
+局部 Moran（LISA）：热点/冷点/异点分类与近似 p 值。
+
+Args: values: dict: {id: 数值} weights: dict: {id: {邻居id: 权重}} Returns: dict：见实现。
+
+### `point_pattern_stats(points: list, study_area: float = ...)`
+
+点格局：最近邻指数（Clark-Evans R）判定聚集/均匀/随机。
+
+Args: points: list: [(x, y), ...] study_area: float = None: 研究区面积（缺省用外接矩形） Returns: dict：见实现。
+
+## ML可解释性（3）
+
+### `permutation_importance_report(baseline_score: float, perturbed: dict)`
+
+置换重要性汇总：Δ 分数排名与归一化贡献。
+
+Args: baseline_score: float: 基线分数 perturbed: dict: {特征名: 置换后分数} Returns: dict：见实现。
+
+### `partial_dependence_shape(grid: list, predictions: list, feature: str = ...)`
+
+部分依赖曲线形态：单调/平台/阈值/U 型 + 解释句。
+
+Args: grid: list: 特征网格 predictions: list: 对应预测（等长） feature: str = "": 特征名 Returns: dict：见实现。
+
+### `error_analysis_slices(examples: list)`
+
+分片错误分析：各 slice 准确率、最差分片、公平性提示。
+
+Args: examples: list: [{slice, correct: bool}] Returns: dict：见实现。
+
+## 贝叶斯深化（3）
+
+### `beta_binomial_update(prior_alpha: float, prior_beta: float, successes: int, trials: int)`
+
+Beta-二项共轭更新：后验、均值、95% 可信区间。
+
+Args: prior_alpha: float: 先验 α prior_beta: float: 先验 β successes: int: 成功数 trials: int: 试验数 Returns: dict：见实现。
+
+### `normal_normal_update(prior_mean: float, prior_sd: float, data_mean: float, data_sd: float, n: int)`
+
+正态-正态共轭更新：闭式后验均值/sd/95% CI。
+
+Args: prior_mean: float: 先验均值 prior_sd: float: 先验 sd data_mean: float: 样本均值 data_sd: float: 样本 sd n: int: 样本量 Returns: dict：见实现。
+
+### `posterior_predictive_normal(post_mean: float, post_sd: float, sigma: float, n_future: int = ...)`
+
+后验预测分布：新数据均值/区间（参数不确定+噪声）。
+
+Args: post_mean: float: 后验均值 post_sd: float: 后验 sd sigma: float: 残差 sd n_future: int = 1: 未来数据点数 Returns: dict：见实现。
+
+## 生存深化（2）
+
+### `cox_ph_fit(data: list, max_iter: int = ...)`
+
+Cox 比例风险（Breslow + Newton）：HR、se、z、p、95% CI。
+
+Args: data: list: [{time, event: 0|1, covariates: {名: 值}}] max_iter: int = 50: 最大迭代 Returns: dict：见实现。
+
+### `concordance_index(risk_scores: list, times: list, events: list)`
+
+Harrell's C-index：风险分与生存时间一致性。
+
+Args: risk_scores: list: 风险分数 times: list: 生存时间 events: list: 事件指示（bool） Returns: dict：见实现。
+
+## 系统综述（2）
+
+### `risk_of_bias_robin2(domains: dict, overall_override: str = ...)`
+
+RoB 2 偏倚风险：五域判定 → 总体判定。
+
+Args: domains: dict: {域名: low|some|high}（五域） overall_override: str = "": 人工复核覆盖 Returns: dict：见实现。
+
+### `prisma_flow_counts(records_identified: int, duplicates_removed: int, screened: int, excluded_at_screen: int, fulltext_assessed: int, excluded_at_fulltext: int, studies_included: int)`
+
+PRISMA 2020 流程计数：逐级核对 + 去重率/产出率。
+
+Args: records_identified: int: 初检记录数 duplicates_removed: int: 去重移除数 screened: int: 进入筛选数 excluded_at_screen: int: 筛选排除数 fulltext_assessed: int: 全文评估数 excluded_at_fulltext: int: 全文排除数 studies_included: int: 纳入研究数 Returns: dict：见实现。
+
+## 开放科学（2）
+
+### `preregistration_checklist(registration: dict)`
+
+预注册完整性清单（OSF 风格）：逐项核对与缺失项。
+
+Args: registration: dict: {hypotheses, primary_outcome, sample_size, power_analysis, analysis_plan, registered_before_data, ...} Returns: dict：见实现。
+
+### `sequential_analysis_check(n_looks: int, spending: str = ...)`
+
+成组序贯设计：期中次数 → 各次 Z 边界（Pocock/OBF）。
+
+Args: n_looks: int: 分析次数（1-5） spending: str = "obrien-fleming": alpha 消耗函数 Returns: dict：见实现。
+
+## 谱分析与信号（4）
+
+### `fft_spectrum_peaks(data: list, fs: float = ..., top_k: int = ...)`
+
+频谱峰值：DFT 功率谱 + 主峰频率/周期（信号周期、年周期探测）。
+
+Args: data: list fs: float = 1.0 top_k: int = 5 Returns: dict：见实现说明。
+
+### `welch_psd(data: list, segment: int = ..., fs: float = ...)`
+
+Welch 平均周期图：分段 Hann 窗降方差功率谱。
+
+Args: data: list segment: int = 64 fs: float = 1.0 Returns: dict：见实现说明。
+
+### `spectral_entropy(data: list)`
+
+谱熵：功率谱分布香农熵（归一化 0-1），信号复杂度/混沌度。
+
+Args: data: list Returns: dict：见实现说明。
+
+### `cross_correlation_lag(x: list, y: list, max_lag: int = ...)`
+
+互相关：最佳滞后与相关系数（lead/lag 时滞分析）。
+
+Args: x: list y: list max_lag: int = 20 Returns: dict：见实现说明。
+
+## 网络分析（4）
+
+### `network_centrality(edges: list)`
+
+网络中心性：度/接近/中介中心性，找 hub 与 bridge。
+
+Args: edges: list Returns: dict：见实现说明。
+
+### `community_label_propagation(edges: list, max_iter: int = ...)`
+
+标签传播社区发现：分组 + 模块度。
+
+Args: edges: list max_iter: int = 20 Returns: dict：见实现说明。
+
+### `graph_clustering_coeff(edges: list)`
+
+网络聚类系数（局部/全局）+ 平均度：小世界判断。
+
+Args: edges: list Returns: dict：见实现说明。
+
+### `graph_shortest_path_stats(edges: list)`
+
+最短路统计：直径、平均路径长度、连通分量数。
+
+Args: edges: list Returns: dict：见实现说明。
+
+## 文本挖掘深化（4）
+
+### `topic_coherence_umass(topics: list, docs: list)`
+
+主题一致性（UMass coherence）：主题内词对共现对数概率。
+
+Args: topics: list docs: list Returns: dict：见实现说明。
+
+### `keyword_cooccurrence_map(texts: list, keywords: list, window: int = ...)`
+
+关键词共现：窗口共现计数 + PMI 关联边表（CiteSpace 式）。
+
+Args: texts: list keywords: list window: int = 5 Returns: dict：见实现说明。
+
+### `text_similarity_pairwise(texts: list)`
+
+文本两两相似度（TF-IDF 余弦）：重复/抄袭/聚类。
+
+Args: texts: list Returns: dict：见实现说明。
+
+### `named_entity_heuristic(text: str)`
+
+启发式实体抽取：年份/数字单位/DOI/arXiv/邮箱/大写词组。
+
+Args: text: str Returns: dict：见实现说明。
+
+## 功效分析扩展（3）
+
+### `power_two_proportions(p1: float, p2: float, alpha: float = ..., power: float = ...)`
+
+两比例比较样本量：每组 n（z 检验，Cohen h）。
+
+Args: p1: float p2: float alpha: float = 0.05 power: float = 0.8 Returns: dict：见实现说明。
+
+### `power_correlation(r: float, n: int = ..., alpha: float = ..., power: float = ...)`
+
+相关检验功效：给 r 求 n / 给 n 求功效（Fisher z）。
+
+Args: r: float n: int = 0 alpha: float = 0.05 power: float = 0.8 Returns: dict：见实现说明。
+
+### `power_anova_approx(k: int, f: float, alpha: float = ..., power: float = ...)`
+
+单因素 ANOVA 样本量（Cohen f，近似式）。
+
+Args: k: int f: float alpha: float = 0.05 power: float = 0.8 Returns: dict：见实现说明。
+
+## 统计与测量（5）
+
+### `ks_test_distribution(data: list, dist: str = ...)`
+
+KS 拟合优度：数据 vs 正态/均匀/指数（D + 渐近 p）。
+
+Args: data: list dist: str = 'normal' Returns: dict：见实现说明。
+
+### `roc_auc_score(scores: list, labels: list)`
+
+ROC-AUC（Mann-Whitney 秩和，处理并列）+ Hanley-McNeil SE。
+
+Args: scores: list labels: list Returns: dict：见实现说明。
+
+### `cronbach_alpha(items: list)`
+
+Cronbach's α：量表内部一致性（受试者×题项矩阵）。
+
+Args: items: list Returns: dict：见实现说明。
+
+### `cohens_kappa(rater_a: list, rater_b: list)`
+
+Cohen's κ：两评分者分类一致性（校正随机一致）。
+
+Args: rater_a: list rater_b: list Returns: dict：见实现说明。
+
+### `icc_reliability(subjects: list)`
+
+ICC(2,1) 绝对一致：多评分者连续变量信度。
+
+Args: subjects: list Returns: dict：见实现说明。
+
+## 写作质检（4）
+
+### `keyword_extract(text: str, top_n: int = ...)`
+
+TF-IDF 风格关键词抽取（单文档，报告/摘要用）。
+
+Args: text: 原文。 top_n: 关键词上限，默认 10。
+
+Returns: dict：{ok, keywords: [(word, score)], n_words, n_sents}。
+
+### `citation_density(text: str)`
+
+逐段引用密度：找出无引用的长段落（审稿自查）。
+
+Args: text: 原文（空行分段）。
+
+Returns: dict：{ok, paragraphs, thin_paragraphs, details, verdict}。
+
+### `corpus_stats(cards: list)`
+
+文献库全景统计：年份分布 / venue Top / 作者 Top / 类型分布。
+
+Args: cards: 文献卡片列表。
+
+Returns: dict：{ok, n, year_dist, top_venues, top_authors, types}。
+
+### `pdf_sections(pdf_path: str)`
+
+PDF → 分节全文（阅读模式数据源）：标题/作者/各节文本与词数。
+
+Args: pdf_path: 本地 PDF 路径。
+
+Returns: dict：{ok, title, authors, sections: [{heading, text, words}]}。
+
+## 其他（8）
+
+### `get_deliverables(task_id: str = ...)`
+
+端到端交付：列出某任务（复现/写作）的交付物清单（图/数据/源码/报告）。
+
+Args: task_id: 复现任务 ID（或写作项目 ID，二者其一）。
+
+### `venue_suggest(topic: str, paper_id: str)`
+
+投稿建议：根据主题/关键词推荐目标期刊与会议（内置映射库 + 可选 LLM）。
+
+Args: topic: 研究方向/主题/关键词。 paper_id: 论文/项目标识（产物存 projects/{paper_id}/research/venue_suggest.*）。
+
+### `compare_metrics(paper_id: str, tasks: list[str], baseline: str = ..., metric: str = ...)`
+
+对比表与显著性检验：汇总多个任务/基线的指标序列并做检验。
+
+Args: paper_id: 论文/项目标识。 tasks: 一个或多个复现任务 ID（读取各自 results.json 的指标序列）。 baseline: 作为对照组的任务 ID，默认取 tasks[0]。 metric: 可选，仅统计名称含该子串的指标；留空则全部。
+
+### `sentence_diff(old: str, new: str)`
+
+两版本文本逐句对照：新增/删除/修改清单（改稿对照）。
+
+Args: old: 旧版文本。 new: 新版文本。
+
+Returns: dict：{ok, added, removed, modified: [{removed, modified_to, similarity}]}。
+
+### `venue_match(title: str, abstract: str, venues: list)`
+
+论文 → 候选 venue 匹配评分（标题+摘要词与 venue 定位词重合）。
+
+Args: title: 论文标题。 abstract: 摘要。 venues: [{name, keywords: [..]}]。
+
+Returns: dict：{ok, matches: [{name, score, matched}]}（按分排序）。
+
+### `terminology_check(text: str)`
+
+术语一致性：同一概念的多种写法检测（连字符/大小写/单复数变体）。
+
+Args: text: 原文。
+
+Returns: dict：{ok, n_inconsistent, inconsistent: [{canonical, variants, n}]}。
+
+### `ref_format_check(references_text: str)`
+
+参考文献格式一致性：编号断档/缺年份/作者风格混杂。
+
+Args: references_text: References 段文本。
+
+Returns: dict：{ok, n_entries, issues: [...]}。
+
+### `outline_compare(outline: list, text: str)`
+
+大纲 vs 实际文章比对：缺写章节/计划外章节/覆盖率。
+
+Args: outline: 计划章节名列表。 text: 正文（# 标题行识别章节）。
+
+Returns: dict：{ok, planned, written, missing_sections, extra_sections, coverage_pct}。
+
+## 运行时复核
+
+```python
+import asyncio
+from sciforge.server import mcp
+tools = asyncio.run(mcp.list_tools())
+assert len(tools) == 273
+```

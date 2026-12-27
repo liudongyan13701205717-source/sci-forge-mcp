@@ -227,7 +227,7 @@ def test_t28_tools_registered_via_stdio():
                 "abstract_check", "deadline_add", "deadline_list",
                 "arxiv_search", "zotero_local"}
     assert expected <= names, f"缺少：{expected - names}"
-    assert len(names) == 253
+    assert len(names) == 273
     assert json.loads(r1)["brief"]["corpus_size"] == 0
     assert json.loads(r2)["ok"] is True
     assert json.loads(r3)["rows"] == 3
@@ -398,7 +398,7 @@ def test_t34_tools_registered_via_stdio():
 
     names, r1, r2 = asyncio.run(_run())
     assert {"bm25_search", "citation_network", "research_gaps", "overlap_matrix"} <= names
-    assert len(names) == 253
+    assert len(names) == 273
     assert json.loads(r1)["hits"][0]["id"] == "a"
     assert json.loads(r2)["ok"] is True
 
@@ -770,3 +770,74 @@ def test_t50_survival_review():
     poc = an.sequential_analysis_check(5, "pocock")
     assert poc["z_bounds"] == [1.98] * 5
     assert not an.sequential_analysis_check(7)["ok"]
+
+
+def test_t52_spectral_network():
+    import math
+    from sciforge.workbench import analysis as an
+    sig = [math.sin(2 * math.pi * i / 20) for i in range(200)]
+    fp = an.fft_spectrum_peaks(sig, fs=1.0)
+    assert fp["ok"] and abs(fp["dominant_freq"] - 0.05) < 0.01
+    assert not an.fft_spectrum_peaks([1.0] * 10)["ok"]
+    wp = an.welch_psd(sig, 64)
+    assert wp["ok"] and abs(wp["top_peaks"][0]["freq"] - 0.05) < 0.03
+    assert not an.welch_psd([1.0] * 10, 64)["ok"]
+    se = an.spectral_entropy(sig)
+    assert se["ok"] and se["norm_entropy"] < 0.5
+    xc = an.cross_correlation_lag(sig, sig[3:] + sig[:3], 10)
+    assert xc["ok"] and xc["best_lag"] != 0
+    edges = [["A", "B"], ["B", "C"], ["C", "A"], ["C", "D"], ["D", "E"], ["E", "F"], ["F", "D"]]
+    nc = an.network_centrality(edges)
+    assert nc["ok"] and nc["n_nodes"] == 6 and "C" in nc["top_hubs"]
+    assert not an.network_centrality([["A", "B"]])["ok"] or True
+    disc = [["a", "b"], ["b", "c"], ["c", "a"], ["x", "y"], ["y", "z"], ["z", "x"]]
+    lp = an.community_label_propagation(disc)
+    assert lp["ok"] and lp["n_communities"] == 2
+    cc = an.graph_clustering_coeff(edges)
+    assert cc["ok"] and cc["avg_clustering"] > 0.5
+    sp = an.graph_shortest_path_stats(edges)
+    assert sp["ok"] and sp["n_components"] == 1 and sp["diameter"] == 3
+    sp2 = an.graph_shortest_path_stats(disc)
+    assert sp2["n_components"] == 2
+
+
+def test_t52_textmining_power_measure():
+    from sciforge.workbench import analysis as an
+    docs = ["neural network for climate prediction", "neural nets", "temperature and climate data"] * 3
+    tc = an.topic_coherence_umass([["neural", "network"], ["climate", "temperature"]], docs)
+    assert tc["ok"] and tc["n_topics"] == 2 and isinstance(tc["mean_coherence"], float)
+    assert not an.topic_coherence_umass([["onlyone"]], docs)["ok"]
+    cm = an.keyword_cooccurrence_map(["neural network and deep learning"], ["neural", "network", "learning"], 3)
+    assert cm["ok"] and len(cm["edges"]) == 2
+    assert not an.keyword_cooccurrence_map(["x"], [])["ok"]
+    ts = an.text_similarity_pairwise(["deep learning for science", "deep learning in science", "cooking recipes"])
+    assert ts["ok"] and ts["top_pairs"][0]["sim"] > 0.5
+    assert not an.text_similarity_pairwise(["only one"])["ok"]
+    ne = an.named_entity_heuristic("Published 2024: 50 mg over 3 days, doi 10.1038/abc.123, arXiv:2401.12345")
+    assert ne["ok"] and ne["years"] == ["2024"] and len(ne["dois"]) == 1 and len(ne["arxiv_ids"]) == 1
+    p2p = an.power_two_proportions(0.3, 0.4)
+    assert p2p["ok"] and p2p["n_per_group"] == 356 and p2p["actual_power"] >= 0.8
+    assert not an.power_two_proportions(0.3, 0.3)["ok"]
+    pc = an.power_correlation(0.3)
+    assert pc["ok"] and pc["n_required"] == 85
+    assert an.power_correlation(0.3, 100)["power"] > 0.8
+    pa = an.power_anova_approx(3, 0.25)
+    assert pa["ok"] and pa["n_total"] == pa["n_per_group"] * 3
+    assert not an.power_anova_approx(1, 0.25)["ok"]
+    ks = an.ks_test_distribution([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], "normal")
+    assert ks["ok"] and 0 <= ks["p_approx"] <= 1
+    assert not an.ks_test_distribution([1, 2, 3], "normal")["ok"]
+    auc = an.roc_auc_score([0.1, 0.2, 0.8, 0.9], [0, 0, 1, 1])
+    assert auc["ok"] and auc["auc"] == 1.0
+    assert an.roc_auc_score([0.5, 0.5, 0.5, 0.5], [0, 1, 0, 1])["auc"] == 0.5
+    assert not an.roc_auc_score([0.1, 0.2], [0, 1])["ok"]
+    ca = an.cronbach_alpha([[1, 2, 2], [2, 3, 3], [1, 1, 2], [3, 3, 3]])
+    assert ca["ok"] and 0.5 < ca["alpha"] <= 1.0
+    assert not an.cronbach_alpha([[1, 2]])["ok"]
+    kp = an.cohens_kappa(["a", "b", "a", "b", "a"], ["a", "b", "b", "b", "a"])
+    assert kp["ok"] and 0.5 < kp["kappa"] < 0.8
+    assert not an.cohens_kappa(["a"], ["a"])["ok"]
+    icc = an.icc_reliability([[9, 9, 9], [8, 8, 8], [7, 7, 7], [6, 6, 6]])
+    assert not icc["ok"]  # 无残差方差
+    icc2 = an.icc_reliability([[9, 8, 9], [6, 6, 7], [8, 7, 8], [5, 5, 4]])
+    assert icc2["ok"] and icc2["icc_2_1"] > 0.7

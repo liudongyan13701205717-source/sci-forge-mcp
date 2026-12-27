@@ -3527,3 +3527,701 @@ def sequential_analysis_check(n_looks: int, spending: str = "obrien-fleming") ->
             "final_alpha_note": "α 消耗使最终检验边界 >1.96；最终显著须过最后边界",
             "advice": "OBF：早期严格后期宽松（适合主要结局）；Pocock：各次一致（适合期中叫停省资源）",
             "note": "边界为经典近似值；精确边界用 gsDesign/RPACT 复核，样本量膨胀约按表估算"}
+
+
+# ---------- T52 核心轮：谱分析 / 网络分析 / 文本挖掘深化 / 功效扩展 / 统计与测量 ----------
+
+# ===== A. 谱分析（4）=====
+
+def _dft_power(xs: list[float]) -> list[float]:
+    """朴素 DFT 功率谱（纯 Python，O(n²)；n<=4096 可用）。返回 0..n/2 的功率。"""
+    n = len(xs)
+    half = n // 2 + 1
+    out: list[float] = []
+    two_pi = 2.0 * math.pi
+    for k in range(half):
+        re = im = 0.0
+        for t, x in enumerate(xs):
+            a = two_pi * k * t / n
+            re += x * math.cos(a)
+            im -= x * math.sin(a)
+        out.append((re * re + im * im) / n)
+    return out
+
+
+def fft_spectrum_peaks(data: list, fs: float = 1.0, top_k: int = 5) -> dict[str, Any]:
+    """频谱峰值：DFT 功率谱 + 主要峰频率/周期/相对功率（信号周期、心率/年周期探测）。"""
+    xs = [float(x) for x in (data or []) if isinstance(x, (int, float))]
+    n = len(xs)
+    if n < 16:
+        return {"ok": False, "error": "至少 16 个采样点"}
+    if n > 4096:
+        xs = xs[:4096]
+        n = 4096
+    mu = _mean(xs)
+    power = _dft_power([x - mu for x in xs])
+    total = sum(power[1:]) or 1.0
+    # 简单峰探测：局部极大
+    peaks = []
+    for k in range(1, len(power) - 1):
+        if power[k] > power[k - 1] and power[k] >= power[k + 1]:
+            peaks.append((k * fs / n, power[k]))
+    peaks.sort(key=lambda p: -p[1])
+    out = [{"freq": round(f, 6), "period": round(1.0 / f, 4) if f else None,
+            "rel_power": round(p / total, 4)} for f, p in peaks[:max(1, top_k)]]
+    return {"ok": True, "n": n, "fs": fs, "bin_freq": round(fs / n, 6),
+            "peaks": out,
+            "dominant_freq": out[0]["freq"] if out else None,
+            "verdict": f"主周期 ≈ {out[0]['period']}（频 {out[0]['freq']}）" if out else "无显著峰",
+            "note": "fs=采样频率（如每日数据 fs=1/天）；bin_freq 是频率分辨率（fs/n）"}
+
+
+def welch_psd(data: list, segment: int = 64, fs: float = 1.0) -> dict[str, Any]:
+    """Welch 平均周期图：分段加 Hann 窗求功率谱，降方差（比单次 FFT 稳）。"""
+    xs = [float(x) for x in (data or []) if isinstance(x, (int, float))]
+    n = len(xs)
+    seg = max(16, min(int(segment or 64), n))
+    if n < seg:
+        return {"ok": False, "error": "数据长度不足一个分段"}
+    if seg > 1024:
+        seg = 1024
+    mu = _mean(xs)
+    xs = [x - mu for x in xs]
+    win = [0.5 - 0.5 * math.cos(2 * math.pi * i / (seg - 1)) for i in range(seg)]
+    u = sum(w * w for w in win) or 1.0
+    acc = [0.0] * (seg // 2 + 1)
+    cnt = 0
+    step = max(1, seg // 2)
+    for start in range(0, n - seg + 1, step):
+        chunk = [xs[start + i] * win[i] for i in range(seg)]
+        p = _dft_power(chunk)
+        for k in range(len(acc)):
+            acc[k] += p[k]
+        cnt += 1
+    if cnt == 0:
+        return {"ok": False, "error": "没有完整分段"}
+    psd = [p / (u * cnt) for p in acc]
+    freqs = [k * fs / seg for k in range(len(psd))]
+    total = sum(psd) or 1.0
+    top = sorted(range(1, len(psd)), key=lambda k: -psd[k])[:5]
+    return {"ok": True, "n": n, "segments": cnt, "segment_len": seg,
+            "freqs": [round(f, 6) for f in freqs[::max(1, len(freqs) // 32)]],
+            "psd_sample": [round(p, 6) for p in psd[::max(1, len(psd) // 32)]],
+            "top_peaks": [{"freq": round(freqs[k], 6), "power": round(psd[k], 6),
+                           "rel_power": round(psd[k] / total, 4)} for k in top],
+            "note": "Hann 窗 + 50% 重叠分段；分段越长频率分辨率越高、方差越大"}
+
+
+def spectral_entropy(data: list) -> dict[str, Any]:
+    """谱熵：功率谱分布的香农熵（归一化 0-1），衡量信号复杂度/混沌度。"""
+    xs = [float(x) for x in (data or []) if isinstance(x, (int, float))]
+    n = len(xs)
+    if n < 16:
+        return {"ok": False, "error": "至少 16 个采样点"}
+    if n > 4096:
+        xs = xs[:4096]
+        n = 4096
+    mu = _mean(xs)
+    power = _dft_power([x - mu for x in xs])[1:]
+    total = sum(power)
+    if total <= 0:
+        return {"ok": True, "n": n, "spectral_entropy": 0.0, "norm_entropy": 0.0, "verdict": "常数序列"}
+    ent = -sum((p / total) * math.log(p / total) for p in power if p > 0)
+    norm = ent / math.log(len(power)) if len(power) > 1 else 0.0
+    return {"ok": True, "n": n, "spectral_entropy": round(ent, 4),
+            "norm_entropy": round(norm, 4),
+            "verdict": "宽带/随机（高熵）" if norm > 0.8 else "周期性强（低熵）" if norm < 0.4 else "中等复杂度",
+            "note": "归一化熵 0=纯周期信号、1=白噪声"}
+
+
+def cross_correlation_lag(x: list, y: list, max_lag: int = 20) -> dict[str, Any]:
+    """互相关：两序列的最佳滞后与相关系数（lead/lag 分析）。"""
+    a = [float(v) for v in (x or []) if isinstance(v, (int, float))]
+    b = [float(v) for v in (y or []) if isinstance(v, (int, float))]
+    if len(a) < 4 or len(b) < 4:
+        return {"ok": False, "error": "两序列至少各 4 个观测"}
+    ma, mb = _mean(a), _mean(b)
+    za = [v - ma for v in a]
+    zb = [v - mb for v in b]
+    sa = math.sqrt(sum(v * v for v in za)) or 1.0
+    sb = math.sqrt(sum(v * v for v in zb)) or 1.0
+    n = min(len(a), len(b))
+    max_lag = max(1, min(int(max_lag or 20), n - 2))
+    lags = []
+    for lag in range(-max_lag, max_lag + 1):
+        num = 0.0
+        cnt = 0
+        for i in range(n):
+            j = i + lag
+            if 0 <= j < n:
+                num += za[i] * zb[j]
+                cnt += 1
+        if cnt >= 3:
+            lags.append({"lag": lag, "r": round(num / (sa * sb / n) if sa and sb else 0.0, 4)})
+    if not lags:
+        return {"ok": False, "error": "无法计算互相关"}
+    best = max(lags, key=lambda p: abs(p["r"]))
+    same = max((p for p in lags if p["lag"] == 0), default={"r": 0.0})["r"]
+    direction = "y 领先 x" if best["lag"] < 0 else "x 领先 y" if best["lag"] > 0 else "同步"
+    return {"ok": True, "n": n, "lag0_r": same,
+            "best_lag": best["lag"], "best_r": best["r"], "direction": direction,
+            "profile": [p for p in lags if abs(p["lag"]) <= min(5, max_lag)],
+            "verdict": "存在时滞相关（非同步）" if best["lag"] != 0 and abs(best["r"]) > abs(same) + 0.05 else "同步相关为主",
+            "note": "lag>0 表示 x 的变化领先 y lag 步；相关非因果，需格兰杰检验/实验佐证"}
+
+
+# ===== B. 网络分析（4）=====
+
+def _adj_from_edges(edges: list) -> dict[str, dict[str, float]]:
+    adj: dict[str, dict[str, float]] = defaultdict(dict)
+    for e in edges or []:
+        if isinstance(e, (list, tuple)) and len(e) >= 2:
+            a, b = str(e[0]), str(e[1])
+            w = float(e[2]) if len(e) >= 3 else 1.0
+            if a == b:
+                continue
+            adj[a][b] = adj[a].get(b, 0.0) + w
+            adj[b][a] = adj[b].get(a, 0.0) + w
+            adj.setdefault(a, {}) if a not in adj else None
+            adj.setdefault(b, {}) if b not in adj else None
+    return adj
+
+
+def network_centrality(edges: list) -> dict[str, Any]:
+    """网络中心性：度/接近/中介中心性（无权），找关键节点（hub/bridge）。"""
+    adj = _adj_from_edges(edges)
+    nodes = list(adj.keys())
+    n = len(nodes)
+    if n < 2:
+        return {"ok": False, "error": "至少 2 个节点（edges [[a,b] 或 [a,b,权重]]）"}
+    # 度
+    deg = {v: len(adj[v]) for v in nodes}
+    # 最短路（BFS 无权）
+    dist: dict[str, dict[str, int]] = {}
+    for s in nodes:
+        d = {s: 0}
+        frontier = [s]
+        while frontier:
+            nxt = []
+            for u in frontier:
+                for v in adj[u]:
+                    if v not in d:
+                        d[v] = d[u] + 1
+                        nxt.append(v)
+            frontier = nxt
+        dist[s] = d
+    # 中介中心性（Brandes 简化版：所有点对最短路计数）
+    bc = {v: 0.0 for v in nodes}
+    for s in nodes:
+        # BFS 统计路径数
+        sigma = {s: 1.0}
+        order = [s]
+        seen = {s}
+        prev: dict[str, list[str]] = defaultdict(list)
+        for u in order:
+            for v in adj[u]:
+                if v not in seen:
+                    seen.add(v)
+                    order.append(v)
+                if dist[s].get(v, 999) == dist[s][u] + 1:
+                    sigma[v] = sigma.get(v, 0.0) + sigma[u]
+                    prev[v].append(u)
+        delta = {v: 0.0 for v in nodes}
+        for w in reversed(order[1:]):
+            for v in prev[w]:
+                delta[v] += sigma[v] / sigma[w] * (1.0 + delta[w])
+                bc[v] += sigma[v] / sigma[w] * (1.0 + delta[w])
+    bc = {v: bc[v] / 2 for v in nodes}
+    out = []
+    for v in nodes:
+        reach = [d for k, d in dist[v].items() if k != v]
+        close = (len(reach) / sum(reach)) if reach and sum(reach) > 0 else 0.0
+        out.append({"node": v, "degree": deg[v], "closeness": round(close, 4),
+                    "betweenness": round(bc[v], 2)})
+    out.sort(key=lambda r: -r["degree"])
+    hubs = [r["node"] for r in out if r["betweenness"] > 0]
+    hubs.sort(key=lambda v: -bc[v])
+    return {"ok": True, "n_nodes": n, "n_edges": sum(deg.values()) // 2,
+            "centrality": out,
+            "top_hubs": [r["node"] for r in out[:3]],
+            "top_bridges": hubs[:3],
+            "note": "中介性高=跨群体桥梁；度高的节点未必是桥（hub vs bridge）"}
+
+
+def community_label_propagation(edges: list, max_iter: int = 20) -> dict[str, Any]:
+    """标签传播社区发现（确定性顺序，异步更新）：贪心同社区邻居最多标签。"""
+    adj = _adj_from_edges(edges)
+    nodes = sorted(adj.keys())
+    if len(nodes) < 2:
+        return {"ok": False, "error": "至少 2 个节点"}
+    labels = {v: i for i, v in enumerate(nodes)}
+    for _ in range(max(1, max_iter)):
+        changed = False
+        for v in nodes:
+            if not adj[v]:
+                continue
+            counts: dict[int, float] = defaultdict(float)
+            for u, w in adj[v].items():
+                counts[labels[u]] += w
+            best = max(counts.items(), key=lambda kv: (kv[1], -kv[0]))[0]
+            if best != labels[v]:
+                labels[v] = best
+                changed = True
+        if not changed:
+            break
+    groups: dict[int, list[str]] = defaultdict(list)
+    for v in nodes:
+        groups[labels[v]].append(v)
+    comms = sorted(groups.values(), key=len, reverse=True)
+    modularity = None
+    # 模块度 Q（无向加权）
+    m2 = sum(w for v in nodes for w in adj[v].values()) or 1.0
+    q = 0.0
+    for v in nodes:
+        for u, w in adj[v].items():
+            if labels[u] == labels[v]:
+                q += w - (sum(adj[v].values()) * sum(adj[u].values()) / m2)
+    modularity = round(q / m2, 4)
+    return {"ok": True, "n_nodes": len(nodes), "n_communities": len(comms),
+            "communities": [sorted(c) for c in comms],
+            "modularity": modularity,
+            "note": "标签传播快但结果依赖节点顺序；发表用 Louvain/Leiden 复核"}
+
+
+def graph_clustering_coeff(edges: list) -> dict[str, Any]:
+    """网络聚类系数（局部/全局）与平均度：判断小世界（高聚类+短路径）。"""
+    adj = _adj_from_edges(edges)
+    nodes = list(adj.keys())
+    if len(nodes) < 2:
+        return {"ok": False, "error": "至少 2 个节点"}
+    local = {}
+    for v in nodes:
+        nb = list(adj[v].keys())
+        k = len(nb)
+        if k < 2:
+            local[v] = 0.0
+            continue
+        links = 0
+        for i in range(k):
+            for j in range(i + 1, k):
+                if nb[j] in adj[nb[i]]:
+                    links += 1
+        local[v] = round(2.0 * links / (k * (k - 1)), 4)
+    avg_c = sum(local.values()) / len(nodes)
+    avg_k = sum(len(adj[v]) for v in nodes) / len(nodes)
+    return {"ok": True, "n_nodes": len(nodes),
+            "avg_clustering": round(avg_c, 4),
+            "avg_degree": round(avg_k, 3),
+            "top_clustered": sorted(local.items(), key=lambda kv: -kv[1])[:5],
+            "note": "对照同规模随机图：聚类远高、平均路径远短 → 小世界结构"}
+
+
+def graph_shortest_path_stats(edges: list) -> dict[str, Any]:
+    """最短路统计：直径、平均路径长度、连通分量数（BFS 全源）。"""
+    adj = _adj_from_edges(edges)
+    nodes = list(adj.keys())
+    n = len(nodes)
+    if n < 2:
+        return {"ok": False, "error": "至少 2 个节点"}
+    all_d: list[int] = []
+    diam = 0
+    for s in nodes:
+        d = {s: 0}
+        frontier = [s]
+        while frontier:
+            nxt = []
+            for u in frontier:
+                for v in adj[u]:
+                    if v not in d:
+                        d[v] = d[u] + 1
+                        nxt.append(v)
+            frontier = nxt
+        for k, dd in d.items():
+            if k != s:
+                all_d.append(dd)
+                diam = max(diam, dd)
+    # 连通分量
+    seen: set[str] = set()
+    comps = 0
+    for v in nodes:
+        if v in seen:
+            continue
+        comps += 1
+        stack = [v]
+        seen.add(v)
+        while stack:
+            u = stack.pop()
+            for w in adj[u]:
+                if w not in seen:
+                    seen.add(w)
+                    stack.append(w)
+    avg = sum(all_d) / len(all_d) if all_d else 0.0
+    return {"ok": True, "n_nodes": n,
+            "diameter": diam,
+            "avg_path_length": round(avg, 3),
+            "n_components": comps,
+            "verdict": "连通图" if comps == 1 else f"{comps} 个连通分量（可能是多子群）",
+            "note": "孤立节点会让平均路径与直径失真——先检查 components"}
+
+
+# ===== C. 文本挖掘深化（4）=====
+
+_STOP = frozenset({"the", "and", "for", "that", "this", "with", "are", "was", "were", "from", "have",
+                   "has", "had", "not", "but", "they", "their", "which", "these", "those", "than",
+                   "into", "such", "been", "also", "more", "most", "can", "may", "our", "its", "one", "two"})
+
+
+def _tok_words(text: str) -> list[str]:
+    return [w.lower() for w in re.findall(r"[A-Za-z]{2,}", str(text or "")) if w.lower() not in _STOP]
+
+
+def topic_coherence_umass(topics: list, docs: list) -> dict[str, Any]:
+    """主题一致性（UMass coherence）：主题内词对的文档共现对数概率。"""
+    tps = [[str(w).lower() for w in t] for t in (topics or []) if isinstance(t, (list, tuple))]
+    tps = [t for t in tps if len(t) >= 2]
+    if not tps:
+        return {"ok": False, "error": "topics 须为 [[词1, 词2, ...], ...] 每组 >=2 词"}
+    doc_tokens = [set(_tok_words(d)) for d in (docs or [])]
+    if not doc_tokens:
+        return {"ok": False, "error": "docs 非空（分词后的词表或原文）"}
+    df: Counter = Counter()
+    for ts in doc_tokens:
+        for w in ts:
+            df[w] += 1
+    n_docs = len(doc_tokens)
+    co: Counter = Counter()
+    for ts in doc_tokens:
+        words = sorted(ts)
+        # 只统计出现在主题词里的共现，避免 n² 爆炸
+        vocab = {w for t in tps for w in t}
+        present = [w for w in words if w in vocab]
+        for i in range(len(present)):
+            for j in range(i + 1, len(present)):
+                co[(present[i], present[j])] += 1
+                co[(present[j], present[i])] += 1
+    per_topic = []
+    for t in tps:
+        scores = []
+        for i in range(1, len(t)):
+            for j in range(i):
+                wi, wj = t[i], t[j]
+                c_ij = co.get((wi, wj), 0)
+                d_i = df.get(wi, 0)
+                if d_i > 0 and c_ij > 0:
+                    scores.append(math.log((c_ij + 1.0) / d_i) + 1e-9)
+                else:
+                    scores.append(math.log(1.0 / max(d_i + 1, 2)) - 1.0)
+        per_topic.append(round(sum(scores) / len(scores), 4) if scores else 0.0)
+    overall = round(sum(per_topic) / len(per_topic), 4)
+    return {"ok": True, "n_topics": len(tps), "n_docs": n_docs,
+            "per_topic": per_topic, "mean_coherence": overall,
+            "verdict": "一致性较好（>-2）" if overall > -2 else "一致性偏低（词对共现弱）",
+            "note": "UMass 为负值、越接近 0 越好；横向对比不同主题数（如 5/10/20）选最优"}
+
+
+def keyword_cooccurrence_map(texts: list, keywords: list, window: int = 5) -> dict[str, Any]:
+    """关键词共现图：窗口内共现计数 + PMI/余弦关联，输出边表（CiteSpace 式）。"""
+    kws = [str(k).lower().strip() for k in (keywords or []) if str(k).strip()]
+    if not kws:
+        return {"ok": False, "error": "keywords [词...] 非空"}
+    text_list = [str(t or "").lower() for t in (texts or [])]
+    if not text_list:
+        return {"ok": False, "error": "texts 非空"}
+    window = max(1, min(int(window or 5), 50))
+    co: Counter = Counter()
+    freq: Counter = Counter()
+    for t in text_list:
+        toks = [w for w in re.findall(r"[a-z\u4e00-\u9fff]{2,}", t)]
+        hits = []
+        for i, w in enumerate(toks):
+            if w in kws:
+                hits.append((i, w))
+                freq[w] += 1
+        for a in range(len(hits)):
+            for b in range(a + 1, len(hits)):
+                if hits[b][0] - hits[a][0] <= window and hits[a][1] != hits[b][1]:
+                    pair = tuple(sorted((hits[a][1], hits[b][1])))
+                    co[pair] += 1
+    n_tok = sum(len(re.findall(r"[a-z\u4e00-\u9fff]{2,}", t)) for t in text_list) or 1
+    edges = []
+    for (a, b), c in co.most_common(50):
+        pmi = math.log((c * n_tok) / max(freq[a] * freq[b], 1)) if freq[a] and freq[b] else 0.0
+        edges.append({"source": a, "target": b, "cooccurrence": c, "pmi": round(pmi, 3)})
+    edges.sort(key=lambda e: -e["pmi"])
+    return {"ok": True, "n_texts": len(text_list), "window": window,
+            "freq": dict(freq.most_common()),
+            "edges": edges, "top_pairs": [(e["source"], e["target"], e["cooccurrence"]) for e in edges[:5]],
+            "note": "PMI 高=词间关联强但可能低频；CiteSpace 图用 cooccurrence 作边权、pmi 作筛选阈值"}
+
+
+def text_similarity_pairwise(texts: list) -> dict[str, Any]:
+    """文本两两相似度（TF-IDF 余弦）：找重复/疑似抄袭/主题聚类。"""
+    docs = [str(t or "") for t in (texts or [])]
+    if len(docs) < 2:
+        return {"ok": False, "error": "至少 2 篇文本"}
+    if len(docs) > 60:
+        docs = docs[:60]
+    tokenized = [[w for w in _tok_words(d)] for d in docs]
+    df: Counter = Counter()
+    for ts in tokenized:
+        for w in set(ts):
+            df[w] += 1
+    n = len(docs)
+    tfidf: list[dict[str, float]] = []
+    for ts in tokenized:
+        tf = Counter(ts)
+        vec = {}
+        for w, c in tf.items():
+            idf = math.log((1 + n) / (1 + df[w])) + 1.0
+            vec[w] = (1 + math.log(c)) * idf
+        norm = math.sqrt(sum(v * v for v in vec.values())) or 1.0
+        tfidf.append({w: v / norm for w, v in vec.items()})
+    pairs = []
+    for i in range(n):
+        for j in range(i + 1, n):
+            a, b = tfidf[i], tfidf[j]
+            if len(a) > len(b):
+                a, b = b, a
+            sim = sum(v * b.get(w, 0.0) for w, v in a.items())
+            pairs.append({"i": i, "j": j, "sim": round(sim, 4)})
+    pairs.sort(key=lambda p: -p["sim"])
+    top = pairs[:8]
+    high = [p for p in pairs if p["sim"] >= 0.65]
+    return {"ok": True, "n_docs": n, "top_pairs": top, "n_high_similarity": len(high),
+            "verdict": "发现高相似文本对（>=0.65），请人工核查" if high else "文本两两相似度较低",
+            "note": "TF-IDF 余弦忽略语序；疑似抄袭用 n-gram 比对 + 人工复核，勿单凭分数定性"}
+
+
+def named_entity_heuristic(text: str) -> dict[str, Any]:
+    """启发式实体抽取：年份/数字带单位/DOI/arXiv/邮箱/大写词组（引文与元数据速查）。"""
+    s = str(text or "")
+    if not s.strip():
+        return {"ok": False, "error": "text 为空"}
+    years = sorted(set(re.findall(r"\b(?:19|20)\d{2}\b", s)))
+    numbers = re.findall(r"(?<![\w.])(\d+(?:\.\d+)?)\s*(%|‰|°C|K|ms|s|min|h|km|m|cm|mm|μm|nm|mg|g|kg|mL|L|GB|MB|Hz|kHz|MHz|GHz|eV|MeV|GeV|bp|kb)\b", s)
+    dois = sorted(set(re.findall(r"10\.\d{4,9}/[^\s\"'<>]+", s)))
+    arxiv = sorted(set(re.findall(r"(?:arXiv:)?\b(\d{4}\.\d{4,5})(?:v\d+)?\b", s)))
+    emails = sorted(set(re.findall(r"[\w.+-]+@[\w-]+\.[\w.]+", s)))
+    # 连续大写词组（论文标题/机构名/缩写候选）
+    caps = re.findall(r"\b(?:[A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,3}|[A-Z]{2,}(?:\s+[A-Z]{2,})*)\b", s)
+    cap_cnt = Counter(caps)
+    top_caps = [{"text": t, "n": c} for t, c in cap_cnt.most_common(10)]
+    return {"ok": True, "n_chars": len(s),
+            "years": years, "numbers_with_units": [f"{n}{u}" for n, u in numbers][:20],
+            "dois": dois[:10], "arxiv_ids": arxiv[:10], "emails": emails[:10],
+            "capitalized_phrases": top_caps,
+            "note": "启发式结果（非 NLP NER）；DOI/arXiv 可直接喂给 fetch/parse 工具"}
+
+
+# ===== D. 功效分析扩展（3）=====
+
+def _z(p: float) -> float:
+    """标准正态分位数（Acklam 有理逼近 + 二分修）。"""
+    if p <= 0 or p >= 1:
+        return 0.0
+    lo, hi = -8.0, 8.0
+    for _ in range(80):
+        mid = (lo + hi) / 2
+        if 0.5 * (1 + math.erf(mid / math.sqrt(2))) < p:
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2
+
+
+def power_two_proportions(p1: float, p2: float, alpha: float = 0.05,
+                          power: float = 0.8) -> dict[str, Any]:
+    """两比例比较（z 检验）的样本量与功效：每组所需 n。"""
+    p1, p2 = float(p1 or 0), float(p2 or 0)
+    if not (0 < p1 < 1 and 0 < p2 < 1):
+        return {"ok": False, "error": "p1/p2 须在 (0,1) 内"}
+    if abs(p1 - p2) < 1e-9:
+        return {"ok": False, "error": "两组比例相同，无需检验"}
+    pbar = (p1 + p2) / 2
+    za = _z(1 - alpha / 2)
+    zb = _z(power)
+    n = ((za * math.sqrt(2 * pbar * (1 - pbar)) + zb * math.sqrt(p1 * (1 - p1) + p2 * (1 - p2))) ** 2) / ((p1 - p2) ** 2)
+    n = math.ceil(n)
+    # 给定 n 的实际功效
+    pbar_n = (p1 + p2) / 2
+    se0 = math.sqrt(2 * pbar_n * (1 - pbar_n) / n)
+    se1 = math.sqrt((p1 * (1 - p1) + p2 * (1 - p2)) / n)
+    real_power = 1 - 0.5 * (1 + math.erf((za * se0 - abs(p1 - p2)) / (se1 * math.sqrt(2))))
+    return {"ok": True, "p1": p1, "p2": p2, "alpha": alpha, "target_power": power,
+            "n_per_group": n, "n_total": 2 * n,
+            "actual_power": round(real_power, 4),
+            "h": round(2 * abs(math.asin(math.sqrt(p1)) - math.asin(math.sqrt(p2))), 3),
+            "note": "Cohen's h 效应量；n 为每组最少样本（未计失访，+10-20%）"}
+
+
+def power_correlation(r: float, n: int = 0, alpha: float = 0.05, power: float = 0.8) -> dict[str, Any]:
+    """相关检验功效：给 r 求所需 n，或给 n 求功效（Fisher z 近似）。"""
+    r = float(r or 0)
+    if not (-1 < r < 1):
+        return {"ok": False, "error": "|r| 须 < 1"}
+    if abs(r) < 1e-6:
+        return {"ok": False, "error": "r≈0 无法估算"}
+    za = _z(1 - alpha / 2)
+    zb = _z(power)
+    n_need = math.ceil(((za + zb) / math.atanh(abs(r))) ** 2 + 3)
+    out = {"ok": True, "r": abs(r), "alpha": alpha, "n_required": n_need}
+    if n and n >= 4:
+        zr = abs(r) * math.sqrt(n - 3)
+        pw = 1 - 0.5 * (1 + math.erf((za - zr) / math.sqrt(2)))
+        out.update({"n": int(n), "power": round(pw, 4),
+                    "verdict": "功效充足" if pw >= 0.8 else "功效不足" if pw < 0.6 else "边缘"})
+    return {**out, "note": "Fisher z：Z = atanh(r)·sqrt(n-3)；小 r 需要很大样本"}
+
+
+def power_anova_approx(k: int, f: float, alpha: float = 0.05, power: float = 0.8) -> dict[str, Any]:
+    """单因素 ANOVA 样本量（Cohen f 效应量，非中心 F 近似）。"""
+    k = int(k or 0)
+    f = float(f or 0)
+    if k < 2 or f <= 0:
+        return {"ok": False, "error": "组数 k>=2 且 Cohen f>0（0.1 小/0.25 中/0.4 大）"}
+    # 非中心参数 λ = N·f²；用 F 近似：每组的临界 F ≈ chi2(k-1)/ (k-1)
+    # 简化近似：n_per_group ≈ (z_{1-α} + z_power)² / (f²) / k + 1
+    za = _z(1 - alpha)
+    zb = _z(power)
+    n_total = math.ceil((za + zb) ** 2 / (f * f))
+    n_per = math.ceil(n_total / k) + 1
+    return {"ok": True, "k": k, "cohen_f": f, "alpha": alpha, "target_power": power,
+            "n_per_group": n_per, "n_total": n_per * k,
+            "verdict": "效应量偏小需要大样本" if f <= 0.15 else "中等效应量",
+            "note": "近似公式（未查非中心 F 表）；精确值用 G*Power/R pwr.anova 复核"}
+
+
+# ===== E. 统计与测量（5）=====
+
+def ks_test_distribution(data: list, dist: str = "normal") -> dict[str, Any]:
+    """KS 拟合优度检验：数据 vs 正态/均匀/指数分布（最大偏差 D + 渐近 p 值）。"""
+    xs = sorted(float(x) for x in (data or []) if isinstance(x, (int, float)))
+    n = len(xs)
+    if n < 8:
+        return {"ok": False, "error": "至少 8 个观测"}
+    dist = str(dist or "normal").lower()
+    if dist == "uniform":
+        lo, hi = xs[0], xs[-1]
+
+        def cdf(x):
+            return 0.0 if hi <= lo else (x - lo) / (hi - lo)
+    elif dist == "exponential":
+        rate = 1.0 / (_mean(xs) or 1.0)
+
+        def cdf(x):
+            return 1 - math.exp(-rate * max(x, 0.0))
+    else:
+        mu = _mean(xs)
+        sd = math.sqrt(sum((x - mu) ** 2 for x in xs) / max(1, n - 1)) or 1.0
+
+        def cdf(x):
+            return 0.5 * (1 + math.erf((x - mu) / (sd * math.sqrt(2))))
+    d = 0.0
+    for i, x in enumerate(xs):
+        f = min(max(cdf(x), 0.0), 1.0)
+        d = max(d, abs((i + 1) / n - f), abs(f - i / n))
+    # 渐近 p 值（Kolmogorov 分布）
+    lam = d * math.sqrt(n)
+    p = 2 * sum(((-1) ** (j - 1)) * math.exp(-2 * j * j * lam * lam) for j in range(1, 20))
+    p = min(max(p, 0.0), 1.0)
+    return {"ok": True, "n": n, "dist": dist, "D": round(d, 4), "p_approx": round(p, 4),
+            "verdict": "拒绝（不符合该分布）" if p < 0.05 else "不拒绝（与分布相容）",
+            "note": "参数由样本估计时 p 偏乐观（Lilliefors 校正更严）；小样本 KS 功效低"}
+
+
+def roc_auc_score(scores: list, labels: list) -> dict[str, Any]:
+    """ROC-AUC（Mann-Whitney 秩和，处理并列）：二分类阈值无关判别力。"""
+    s = [float(x) for x in (scores or [])]
+    y = [1 if v else 0 for v in (labels or [])]
+    if len(s) != len(y) or len(s) < 4:
+        return {"ok": False, "error": "scores 与 labels 等长且 >=4"}
+    pos = [a for a, b in zip(s, y) if b == 1]
+    neg = [a for a, b in zip(s, y) if b == 0]
+    if not pos or not neg:
+        return {"ok": False, "error": "labels 须同时含正负类"}
+    wins = 0.0
+    for p in pos:
+        for q in neg:
+            wins += 1.0 if p > q else 0.5 if p == q else 0.0
+    auc = wins / (len(pos) * len(neg))
+    # Hanley-McNeil SE 近似
+    q1 = auc / (2 - auc)
+    q2 = 2 * auc * auc / (1 + auc)
+    se = math.sqrt((auc * (1 - auc) + (len(pos) - 1) * (q1 - auc * auc) + (len(neg) - 1) * (q2 - auc * auc)) /
+                   (len(pos) * len(neg))) if auc not in (0.0, 1.0) else 0.0
+    return {"ok": True, "n": len(s), "n_pos": len(pos), "n_neg": len(neg),
+            "auc": round(auc, 4), "se": round(se, 4),
+            "ci95": [round(max(0, auc - 1.96 * se), 4), round(min(1, auc + 1.96 * se), 4)],
+            "verdict": "随机水平（0.5）" if auc < 0.6 else "有判别力" if auc < 0.75 else "良好" if auc < 0.85 else "优秀",
+            "note": "AUC=0.5 无信息；类别不平衡时同时报告 PR-AUC"}
+
+
+def cronbach_alpha(items: list) -> dict[str, Any]:
+    """Cronbach's α：量表内部一致性（输入受试者×题项的得分矩阵）。"""
+    rows = [[float(v) for v in r] for r in (items or []) if isinstance(r, (list, tuple)) and len(r) >= 2]
+    if len(rows) < 3:
+        return {"ok": False, "error": "至少 3 行（受试者）× >=2 列（题项）"}
+    k = len(rows[0])
+    if any(len(r) != k for r in rows):
+        return {"ok": False, "error": "每行题项数须一致"}
+    n = len(rows)
+    cols = [[rows[i][j] for i in range(n)] for j in range(k)]
+    var_items = sum(sum((x - _mean(c)) ** 2 for x in c) / max(1, n - 1) for c in cols)
+    totals = [sum(r) for r in rows]
+    var_total = sum((x - _mean(totals)) ** 2 for x in totals) / max(1, n - 1)
+    if var_total <= 0:
+        return {"ok": False, "error": "总分方差为 0"}
+    alpha = k / (k - 1) * (1 - var_items / var_total)
+    return {"ok": True, "n": n, "k": k, "alpha": round(alpha, 4),
+            "verdict": "优秀（>=0.9）" if alpha >= 0.9 else "良好（0.8-0.9）" if alpha >= 0.8
+            else "可接受（0.7-0.8）" if alpha >= 0.7 else "不足（<0.7）" if alpha >= 0.6 else "需修订或删题",
+            "note": "α 随题项数膨胀；报告时给出题项数与删题后 α（item-total 相关）"}
+
+
+def cohens_kappa(rater_a: list, rater_b: list) -> dict[str, Any]:
+    """Cohen's κ：两名评分者分类一致性（校正随机一致）。"""
+    a = [str(x) for x in (rater_a or [])]
+    b = [str(x) for x in (rater_b or [])]
+    if len(a) != len(b) or len(a) < 5:
+        return {"ok": False, "error": "两评分序列等长且 >=5"}
+    n = len(a)
+    po = sum(1 for x, y in zip(a, b) if x == y) / n
+    ca, cb = Counter(a), Counter(b)
+    pe = sum(ca[k] * cb.get(k, 0) for k in ca) / (n * n)
+    if pe >= 1.0:
+        return {"ok": True, "n": n, "kappa": 1.0, "observed_agreement": 1.0,
+                "verdict": "完全一致", "note": "κ 标准：<0 差、0-0.2 轻微、0.2-0.4 一般、0.4-0.6 中等、0.6-0.8 强、>0.8 几乎完美"}
+    kappa = (po - pe) / (1 - pe)
+    return {"ok": True, "n": n, "observed_agreement": round(po, 4),
+            "expected_agreement": round(pe, 4), "kappa": round(kappa, 4),
+            "verdict": "几乎完美" if kappa > 0.8 else "强一致" if kappa > 0.6 else "中等" if kappa > 0.4 else "一般" if kappa > 0.2 else "轻微",
+            "note": "kappa 标准：<0 差、0-0.2 轻微、0.2-0.4 一般、0.4-0.6 中等、0.6-0.8 强、>0.8 几乎完美"}
+
+
+def icc_reliability(subjects: list) -> dict[str, Any]:
+    """ICC(2,1) 绝对一致：多评分者连续变量信度（两因素 ANOVA 近似）。"""
+    rows = [[float(v) for v in r] for r in (subjects or []) if isinstance(r, (list, tuple)) and len(r) >= 2]
+    if len(rows) < 3:
+        return {"ok": False, "error": "至少 3 个受试者 × >=2 评分者"}
+    k = len(rows[0])
+    if any(len(r) != k for r in rows):
+        return {"ok": False, "error": "每行评分者数须一致"}
+    n = len(rows)
+    grand = sum(sum(r) for r in rows) / (n * k)
+    row_means = [_mean(r) for r in rows]
+    col_means = [_mean([rows[i][j] for i in range(n)]) for j in range(k)]
+    ssr = k * sum((m - grand) ** 2 for m in row_means)
+    ssc = n * sum((m - grand) ** 2 for m in col_means)
+    sst = sum((v - grand) ** 2 for r in rows for v in r)
+    sse = sst - ssr - ssc
+    msr = ssr / (n - 1)
+    msc = ssc / (k - 1)
+    mse = sse / ((n - 1) * (k - 1))
+    if mse <= 0:
+        return {"ok": False, "error": "无残差方差（数据完全可加）"}
+    icc = (msr - mse) / (msr + (k - 1) * mse + k * (msc - mse) / n)
+    return {"ok": True, "n_subjects": n, "k_raters": k,
+            "icc_2_1": round(icc, 4),
+            "verdict": "优秀（>=0.9）" if icc >= 0.9 else "良好（0.75-0.9）" if icc >= 0.75
+            else "中等（0.5-0.75）" if icc >= 0.5 else "较差（<0.5）",
+            "note": "ICC(2,1) 双向随机、单评分者绝对一致；Koo & Li 2016 标准"}

@@ -8,7 +8,7 @@
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](./pyproject.toml)
-[![MCP Tools](https://img.shields.io/badge/MCP%20tools-253-green.svg)](./docs/mcp-tools.md)
+[![MCP Tools](https://img.shields.io/badge/MCP%20tools-273-green.svg)](./docs/mcp-tools.md)
 [![Disciplines](https://img.shields.io/badge/disciplines-1538-green.svg)](./docs/disciplines.md)
 [![Connectors](https://img.shields.io/badge/connectors-46-green.svg)](./docs/connectors.md)
 
@@ -49,7 +49,7 @@ It is not a chatbot and not a prompt template — it is a resident process: **pa
 
 - [Quickstart](#quickstart)
 - [Architecture](#architecture)
-- [MCP tool catalogue](#mcp-tool-catalogue-253-tools)
+- [MCP tool catalogue](#mcp-tool-catalogue-273-tools)
 - [Discipline coverage](#discipline-coverage-1538-disciplines)
 - [Scientific data connectors](#scientific-data-connectors-46-connectors)
 - [Relationship to the desktop edition](#relationship-to-the-desktop-edition-two-repositories)
@@ -141,7 +141,7 @@ A fuller end-to-end walkthrough lives in [docs/quickstart.md](./docs/quickstart.
                         ┌───────────────────▼─────────────────────┐
                         │  sciforge/server.py                      │
                         │  FastMCP("sci-forge")                    │
-                        │  253 @mcp.tool + 2 @mcp.resource        │
+                        │  273 @mcp.tool + 2 @mcp.resource        │
                         └──┬───┬───┬───┬───┬───┬───┬───┬───┬───┬───┘
        ┌────────────────────┘   │   │   │   │   │   │   │   │   └──────────────┐
        ▼                        ▼   │   │   │   │   │   │   ▼                  ▼
@@ -203,9 +203,9 @@ With nothing configured, tools such as `ideate_paper` / `write_section` / `peer_
 
 ---
 
-## MCP tool catalogue (253 tools)
+## MCP tool catalogue (273 tools)
 
-> The static `@mcp.tool()` decorator count is 253 and the runtime `mcp.list_tools()` count is also 253 — they agree. There are additionally 2 resources: the static `science://databases` and the parameterised template `science://databases/{domain}`.
+> The static `@mcp.tool()` decorator count is 273 and the runtime `mcp.list_tools()` count is also 273 — they agree. There are additionally 2 resources: the static `science://databases` and the parameterised template `science://databases/{domain}`.
 > Per-tool parameter signatures and behavioural details live in [docs/mcp-tools.md](./docs/mcp-tools.md).
 
 ### Reproduce line (2)
@@ -466,7 +466,7 @@ This repository, `sci-forge`, is the **MCP edition** (core library + server). It
 | Dimension | `sci-forge` (this repo, MCP edition) | `sciforge-opencode` (desktop edition) |
 | --- | --- | --- |
 | Role | Core library + MCP stdio server | Desktop GUI client + local agent tools |
-| Provides | 253 MCP tools, 1538 disciplines, 46 connectors | 136 built-in tools, session storage, graphical agent |
+| Provides | 273 MCP tools, 1538 disciplines, 46 connectors | 136 built-in tools, session storage, graphical agent |
 | Python dependency | `mcp>=1.29.0` | `PySide6>=6.6` |
 | Command | `sci-forge` | `sciforge-opencode` |
 | Communication role | The callee (stdio server) | The caller (JSON-RPC 2.0 over stdio) |
@@ -489,7 +489,7 @@ The following are **planned directions**; they are not scheduled and carry no co
 
 - A registry of 1538 disciplines (the Discipline v2 field system)
 - 46 scientific database connectors across 7 domains
-- 253 MCP tools + 2 MCP resources
+- 273 MCP tools + 2 MCP resources
 - Closed loops along six lines: reproduce / write / research / review-and-verify / deliver / scientific data
 - 268 pytest cases (the v2 regression baseline)
 - Key-free core paths with optional LLM enhancement

@@ -4069,6 +4069,308 @@ def sequential_analysis_check(n_looks: int, spending: str = "obrien-fleming") ->
 
 
 @mcp.tool()
+def fft_spectrum_peaks(data: list, fs: float = 1.0, top_k: int = 5) -> dict:
+    """频谱峰值：DFT 功率谱 + 主峰频率/周期（信号周期、年周期探测）。
+
+    Args:
+        data: list
+        fs: float = 1.0
+        top_k: int = 5
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.fft_spectrum_peaks(data, fs, top_k)
+
+
+@mcp.tool()
+def welch_psd(data: list, segment: int = 64, fs: float = 1.0) -> dict:
+    """Welch 平均周期图：分段 Hann 窗降方差功率谱。
+
+    Args:
+        data: list
+        segment: int = 64
+        fs: float = 1.0
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.welch_psd(data, segment, fs)
+
+
+@mcp.tool()
+def spectral_entropy(data: list) -> dict:
+    """谱熵：功率谱分布香农熵（归一化 0-1），信号复杂度/混沌度。
+
+    Args:
+        data: list
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.spectral_entropy(data)
+
+
+@mcp.tool()
+def cross_correlation_lag(x: list, y: list, max_lag: int = 20) -> dict:
+    """互相关：最佳滞后与相关系数（lead/lag 时滞分析）。
+
+    Args:
+        x: list
+        y: list
+        max_lag: int = 20
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.cross_correlation_lag(x, y, max_lag)
+
+
+@mcp.tool()
+def network_centrality(edges: list) -> dict:
+    """网络中心性：度/接近/中介中心性，找 hub 与 bridge。
+
+    Args:
+        edges: list
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.network_centrality(edges)
+
+
+@mcp.tool()
+def community_label_propagation(edges: list, max_iter: int = 20) -> dict:
+    """标签传播社区发现：分组 + 模块度。
+
+    Args:
+        edges: list
+        max_iter: int = 20
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.community_label_propagation(edges, max_iter)
+
+
+@mcp.tool()
+def graph_clustering_coeff(edges: list) -> dict:
+    """网络聚类系数（局部/全局）+ 平均度：小世界判断。
+
+    Args:
+        edges: list
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.graph_clustering_coeff(edges)
+
+
+@mcp.tool()
+def graph_shortest_path_stats(edges: list) -> dict:
+    """最短路统计：直径、平均路径长度、连通分量数。
+
+    Args:
+        edges: list
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.graph_shortest_path_stats(edges)
+
+
+@mcp.tool()
+def topic_coherence_umass(topics: list, docs: list) -> dict:
+    """主题一致性（UMass coherence）：主题内词对共现对数概率。
+
+    Args:
+        topics: list
+        docs: list
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.topic_coherence_umass(topics, docs)
+
+
+@mcp.tool()
+def keyword_cooccurrence_map(texts: list, keywords: list, window: int = 5) -> dict:
+    """关键词共现：窗口共现计数 + PMI 关联边表（CiteSpace 式）。
+
+    Args:
+        texts: list
+        keywords: list
+        window: int = 5
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.keyword_cooccurrence_map(texts, keywords, window)
+
+
+@mcp.tool()
+def text_similarity_pairwise(texts: list) -> dict:
+    """文本两两相似度（TF-IDF 余弦）：重复/抄袭/聚类。
+
+    Args:
+        texts: list
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.text_similarity_pairwise(texts)
+
+
+@mcp.tool()
+def named_entity_heuristic(text: str) -> dict:
+    """启发式实体抽取：年份/数字单位/DOI/arXiv/邮箱/大写词组。
+
+    Args:
+        text: str
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.named_entity_heuristic(text)
+
+
+@mcp.tool()
+def power_two_proportions(p1: float, p2: float, alpha: float = 0.05, power: float = 0.8) -> dict:
+    """两比例比较样本量：每组 n（z 检验，Cohen h）。
+
+    Args:
+        p1: float
+        p2: float
+        alpha: float = 0.05
+        power: float = 0.8
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.power_two_proportions(p1, p2, alpha, power)
+
+
+@mcp.tool()
+def power_correlation(r: float, n: int = 0, alpha: float = 0.05, power: float = 0.8) -> dict:
+    """相关检验功效：给 r 求 n / 给 n 求功效（Fisher z）。
+
+    Args:
+        r: float
+        n: int = 0
+        alpha: float = 0.05
+        power: float = 0.8
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.power_correlation(r, n, alpha, power)
+
+
+@mcp.tool()
+def power_anova_approx(k: int, f: float, alpha: float = 0.05, power: float = 0.8) -> dict:
+    """单因素 ANOVA 样本量（Cohen f，近似式）。
+
+    Args:
+        k: int
+        f: float
+        alpha: float = 0.05
+        power: float = 0.8
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.power_anova_approx(k, f, alpha, power)
+
+
+@mcp.tool()
+def ks_test_distribution(data: list, dist: str = 'normal') -> dict:
+    """KS 拟合优度：数据 vs 正态/均匀/指数（D + 渐近 p）。
+
+    Args:
+        data: list
+        dist: str = 'normal'
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.ks_test_distribution(data, dist)
+
+
+@mcp.tool()
+def roc_auc_score(scores: list, labels: list) -> dict:
+    """ROC-AUC（Mann-Whitney 秩和，处理并列）+ Hanley-McNeil SE。
+
+    Args:
+        scores: list
+        labels: list
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.roc_auc_score(scores, labels)
+
+
+@mcp.tool()
+def cronbach_alpha(items: list) -> dict:
+    """Cronbach's α：量表内部一致性（受试者×题项矩阵）。
+
+    Args:
+        items: list
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.cronbach_alpha(items)
+
+
+@mcp.tool()
+def cohens_kappa(rater_a: list, rater_b: list) -> dict:
+    """Cohen's κ：两评分者分类一致性（校正随机一致）。
+
+    Args:
+        rater_a: list
+        rater_b: list
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.cohens_kappa(rater_a, rater_b)
+
+
+@mcp.tool()
+def icc_reliability(subjects: list) -> dict:
+    """ICC(2,1) 绝对一致：多评分者连续变量信度。
+
+    Args:
+        subjects: list
+    Returns:
+        dict：见实现说明。
+    """
+    from sciforge.workbench import analysis as _impl
+
+    return _impl.icc_reliability(subjects)
+
+
+@mcp.tool()
 def research_templates() -> dict:
     """列出内置科研模板（综述/实证/方法/复现/开题/预注册），含章节骨架与引导消息。
 

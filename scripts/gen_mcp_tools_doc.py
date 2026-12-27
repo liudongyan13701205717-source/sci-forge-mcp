@@ -108,6 +108,11 @@ GROUPS = [
     ("生存深化", ("cox_ph_fit", "concordance_index")),
     ("系统综述", ("risk_of_bias_robin2", "prisma_flow_counts")),
     ("开放科学", ("preregistration_checklist", "sequential_analysis_check")),
+    ("谱分析与信号", ("fft_spectrum_peaks", "welch_psd", "spectral_entropy", "cross_correlation_lag")),
+    ("网络分析", ("network_centrality", "community_label_propagation", "graph_clustering_coeff", "graph_shortest_path_stats")),
+    ("文本挖掘深化", ("topic_coherence_umass", "keyword_cooccurrence_map", "text_similarity_pairwise", "named_entity_heuristic")),
+    ("功效分析扩展", ("power_two_proportions", "power_correlation", "power_anova_approx")),
+    ("统计与测量", ("ks_test_distribution", "roc_auc_score", "cronbach_alpha", "cohens_kappa", "icc_reliability")),
     ("写作质检", ("keyword_extract", "readability", "citation_density", "corpus_stats",
                 "pdf_sections")),
 ]
