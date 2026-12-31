@@ -12,15 +12,16 @@
 
 ```text
 请帮我安装 SciForge 科研预配。安装指令在仓库里，请先完整读取并严格照做，不要凭记忆发挥：
-- 指令文件：https://raw.githubusercontent.com/liudongyan13701205717-source/sci-forge-mcp/main/opencode/AGENTS.md
-- 仓库首页：https://github.com/liudongyan13701205717-source/sci-forge-mcp
-- 源码地址：https://github.com/liudongyan13701205717-source/sci-forge-mcp.git
+- 仓库地址：https://github.com/liudongyan13701205717-source/sci-forge-mcp.git
+- 指令文件：仓库内的 opencode/AGENTS.md（先 git clone 到 ~/.sciforge-opencode/src 再读本地文件最稳；
+  raw 直链备用：https://raw.githubusercontent.com/liudongyan13701205717-source/sci-forge-mcp/main/opencode/AGENTS.md）
 三条铁律：1）不动我的 OpenCode 客户端本体——不下载、不替换、不建快捷方式、不弹安装器；
 2）不覆盖我已有的 opencode.jsonc 配置和自定义 MCP；3）每一步都汇报做了什么，失败就说清楚下一步。
 装完后逐项汇报验证结果（import sciforge.server / commands/sprint.md 是否存在 / opencode.jsonc 含 sci-forge 且原配置未丢 / opencode mcp list），最后提醒我重启 OpenCode。
 ```
 
-> 网页打不开 raw 链接时，在仓库首页依次点 `opencode/` → `AGENTS.md` → 右上角 `Raw`，把地址栏链接发给 Agent 即可；或直接把 AGENTS.md 全文贴给它。
+> 网页打不开 raw 链接时不用管：提示词已经让 Agent 走 `git clone` 读本地文件，不依赖 raw 域名。
+> 若 Agent 仍说读不到指令，在仓库首页依次点 `opencode/` → `AGENTS.md` → 右上角 `Raw`，把地址栏链接发给它；或直接把 AGENTS.md 全文贴给它。
 
 ---
 
