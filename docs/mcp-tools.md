@@ -1,7 +1,7 @@
-# MCP 工具清单（313 个）
+# MCP 工具清单（333 个）
 
 > 本文档由 `scripts/gen_mcp_tools_doc.py` 从 `sciforge/server.py` 生成。
-> 静态扫描 `@mcp.tool()` 计 313 个，运行时 `mcp.list_tools()` 计 313 个，两侧一致；不一致时脚本报错退出。
+> 静态扫描 `@mcp.tool()` 计 333 个，运行时 `mcp.list_tools()` 计 333 个，两侧一致；不一致时脚本报错退出。
 > 重新生成：`python scripts/gen_mcp_tools_doc.py --write`
 
 ## 工具总表
@@ -321,6 +321,26 @@
 | 311 | `lean_check` | Lean 4 形式化验证：对给出的 Lean 代码做真实编译校验，返回结构化诊断。 | code, timeout | dict |
 | 312 | `lean_scaffold` | 把定理的自然语言陈述转成 Lean 4 定理骨架（:= by sorry，供人工补证明）。 | statement, context | dict |
 | 313 | `lean_capable_disciplines` | 列出适用 Lean 4 形式化验证的学科（数学/计算机/逻辑/统计/运筹等）。 | （无） | dict |
+| 314 | `method_transfer_recommend` | 跨学科方法迁移推荐：给目标领域与问题，从内置跨领域方法知识库（45 条）召回最可迁移的方法。 | field, problem, top_k | dict |
+| 315 | `method_lineage` | 一个方法在学科间的迁徙史：起源于哪个领域、被哪些领域借用、每次迁移保留/改变了什么。 | method | dict |
+| 316 | `analogy_hypotheses` | 类比假设生成：基于跨领域方法机制生成可检验假设草稿（含预期观测、验证方式、证伪条件）。 | field, problem, n | dict |
+| 317 | `transfer_fit_score` | 跨领域方法适配度评估：多维打分（结构相似度/数据可得性/可检验性/领域距离）+ 总分 + 每维理由。 | method, target_field, data_notes | dict |
+| 318 | `cross_field_survey` | 按方法关键词列出知识库里所有涉及该方法/同族方法的条目，并按领域分组。 | method_keyword | dict |
+| 319 | `figure_narrative_diag` | 论文图表叙事诊断：图是否被引用、首次引用是否在附近、哪些论证段缺图支撑、有无孤儿图。 | figure_refs, sections | dict |
+| 320 | `contribution_evidence_map` | 贡献-证据对齐：每条主张匹配到证据（strong/weak/none）、孤儿证据、覆盖率与问题列表。 | claims, evidence | dict |
+| 321 | `limitations_coverage` | 讨论章局限性完备度：按研究设计推出应提及的局限类别，与讨论文本比对 covered/missing + 覆盖率。 | discussion_text, study_design | dict |
+| 322 | `abstract_conclusion_consistency` | 摘要-结论一致性：核心数字是否一致、结论强度词是否摘要强于结论、结论是否含摘要没有的新主张。 | abstract, conclusion, results_numbers | dict |
+| 323 | `argument_flow_score` | 论证流评分：按 Intro→Methods→Results→Discussion 检查研究问题句/方法覆盖/结果量化/讨论重述发现。 | sections | dict |
+| 324 | `garden_of_forking_paths` | 多宇宙/分析自由度盘点：统计合理分析组合总数、各自由度贡献、报告比例、未探索的高影响自由度。 | analysis_plan, outcomes | dict |
+| 325 | `p_hacking_risk_signals` | p 值分布异常信号检测（纯统计，不做指控）：alpha 下方堆积、p 曲线左偏、多重比较、winner's curse。 | p_values, n_tests, alpha | dict |
+| 326 | `prereg_deviation_audit` | 预注册与报告的偏差审计：假设增删/主结局变更/N 偏差/分析方法变更/排除标准变更 + 透明度评分。 | prereg, reported | dict |
+| 327 | `multiverse_summary` | 多宇宙结果汇总：估计值分布、显著比例、符号一致性、翻转宇宙、结论稳健性等级。 | specs | dict |
+| 328 | `effect_size_power_retro` | 事后功效与可信度审视：事后功效、MDE、所需 N，并明确警示事后功效不提供 p 值之外的信息。 | effect, n, test, alpha, r | dict |
+| 329 | `reviewer_convergence` | 跨审稿人意见收敛分析：issue 聚类 → 共识问题/独有问题、每位审稿人共识贡献率、收敛度。 | reviews, threshold | dict |
+| 330 | `reviewer_persona_review` | 多视角模拟审稿（模板法）：方法学家/统计学家/领域专家三个 persona 的检查清单 + 对文本的自动扫描。 | text, section_focus | dict |
+| 331 | `response_plan_generator` | 审稿意见→修改计划：按严重度×共识人数排优先级，分配动作类型与工时，预算内排序、超预算标记 defer。 | reviews, constraints | dict |
+| 332 | `review_completeness_score` | 单份审稿意见完整性评分：结构完整性/可操作性/具体性/与推荐连贯性（四维加权 0-1）。 | review | dict |
+| 333 | `rebuttal_alignment_map` | 回复信对齐检查：每条审稿 issue 是否被回应、回应是否说明改动、承诺改动是否指向位置。 | reviews, response_text | dict |
 
 ## 复现闭环（2）
 
@@ -2666,7 +2686,7 @@ Args: pdf_path: 本地 PDF 路径。
 
 Returns: dict：{ok, title, authors, sections: [{heading, text, words}]}。
 
-## 其他（8）
+## 其他（28）
 
 ### `get_deliverables(task_id: str = ...)`
 
@@ -2726,11 +2746,173 @@ Args: outline: 计划章节名列表。 text: 正文（# 标题行识别章节�
 
 Returns: dict：{ok, planned, written, missing_sections, extra_sections, coverage_pct}。
 
+### `method_transfer_recommend(field: str, problem: str, top_k: int = ...)`
+
+跨学科方法迁移推荐：给目标领域与问题，从内置跨领域方法知识库（45 条）召回最可迁移的方法。
+
+基于关键词/同义匹配 + 文本相似度 + 领域距离奖励；优先返回源领域≠目标领域的跨学科方法。
+
+Args: field: 目标领域（可写中/英文别名）。 problem: 问题描述。 top_k: 返回条数（1-20，默认 5）。
+
+Returns: dict：{ok, field, results:[{method, source_field, mechanism, similarity, adaptation_reason, cases, …}]}。
+
+### `method_lineage(method: str)`
+
+一个方法在学科间的迁徙史：起源于哪个领域、被哪些领域借用、每次迁移保留/改变了什么。
+
+Args: method: 方法名（可写中/英文别名，如 Ising model）。
+
+Returns: dict：{ok, method, origin, mechanism, borrowed_by, migrations:[{from, to, kept, changed}], fields_involved}。
+
+### `analogy_hypotheses(field: str, problem: str, n: int = ...)`
+
+类比假设生成：基于跨领域方法机制生成可检验假设草稿（含预期观测、验证方式、证伪条件）。
+
+Args: field: 目标领域。 problem: 问题描述。 n: 生成条数（1-20，默认 3）。
+
+Returns: dict：{ok, hypotheses:[{id, method, statement, expected_observation, validation, falsifiable_if}], template}。
+
+### `transfer_fit_score(method: str, target_field: str, data_notes: str = ...)`
+
+跨领域方法适配度评估：多维打分（结构相似度/数据可得性/可检验性/领域距离）+ 总分 + 每维理由。
+
+Args: method: 候选方法名。 target_field: 目标领域。 data_notes: 目标数据的描述（用于判断数据可得性）。
+
+Returns: dict：{ok, method, source_field, target_field, dimensions:{…:{score, reason}}, total, precedent}。
+
+### `cross_field_survey(method_keyword: str)`
+
+按方法关键词列出知识库里所有涉及该方法/同族方法的条目，并按领域分组。
+
+Args: method_keyword: 方法关键词（中/英文）。
+
+Returns: dict：{ok, keyword, count, matches:[…], by_field:{领域: [方法]}, n_fields}。
+
+### `figure_narrative_diag(figure_refs: list, sections: dict)`
+
+论文图表叙事诊断：图是否被引用、首次引用是否在附近、哪些论证段缺图支撑、有无孤儿图。
+
+Args: figure_refs: [{id, caption, first_mention_section?, mentioned_chars?}]。 sections: {节名: 正文文本}。
+
+Returns: dict：{ok, issues:[{type, severity, location, suggestion}], summary}。
+
+### `contribution_evidence_map(claims: list, evidence: list)`
+
+贡献-证据对齐：每条主张匹配到证据（strong/weak/none）、孤儿证据、覆盖率与问题列表。
+
+Args: claims: [{id, text, section}]。 evidence: [{id, kind, ref, summary}]。
+
+Returns: dict：{ok, claims:[{id, coverage, best, matches}], orphan_evidence, coverage, issues, verdict}。
+
+### `limitations_coverage(discussion_text: str, study_design: dict)`
+
+讨论章局限性完备度：按研究设计推出应提及的局限类别，与讨论文本比对 covered/missing + 覆盖率。
+
+Args: discussion_text: 讨论章（或结论章）文本。 study_design: {sample_size, design, n_sites, single_blind, self_report, model …}。
+
+Returns: dict：{ok, covered, missing, expected, coverage_rate}。
+
+### `abstract_conclusion_consistency(abstract: str, conclusion: str, results_numbers: list = ...)`
+
+摘要-结论一致性：核心数字是否一致、结论强度词是否摘要强于结论、结论是否含摘要没有的新主张。
+
+Args: abstract: 摘要文本。 conclusion: 结论文本。 results_numbers: 可选的结果数字清单（辅助校对）。
+
+Returns: dict：{ok, issues, number_mismatch, strength_check, summary}。
+
+### `argument_flow_score(sections: dict)`
+
+论证流评分：按 Intro→Methods→Results→Discussion 检查研究问题句/方法覆盖/结果量化/讨论重述发现。
+
+Args: sections: {节名: 文本}（节名可为中/英文）。
+
+Returns: dict：{ok, dimensions:{…:{score, weight, …}}, total, grade, reasons, issues, verdict}。
+
+### `garden_of_forking_paths(analysis_plan: dict, outcomes: list = ...)`
+
+多宇宙/分析自由度盘点：统计合理分析组合总数、各自由度贡献、报告比例、未探索的高影响自由度。
+
+Args: analysis_plan: {predictors, outcomes, covariates_sets, inclusion_criteria, transforms, models}（任一可缺省）。 outcomes: 实际报告的分析列表（可选）。
+
+Returns: dict：{ok, total_combinations, truncated, degrees, reported_ratio, unexplored, warning}。
+
+### `p_hacking_risk_signals(p_values: list, n_tests: int = ..., alpha: float = ...)`
+
+p 值分布异常信号检测（纯统计，不做指控）：alpha 下方堆积、p 曲线左偏、多重比较、winner's curse。
+
+Args: p_values: p 值列表（可为 float 或 {p, n, effect}）。 n_tests: 检验总数（可选）。 alpha: 显著性阈值。
+
+Returns: dict：{ok, signals:[{name, observed, expected, flag}], risk_score, risk_level, disclaimer}。
+
+### `prereg_deviation_audit(prereg: dict, reported: dict)`
+
+预注册与报告的偏差审计：假设增删/主结局变更/N 偏差/分析方法变更/排除标准变更 + 透明度评分。
+
+Args: prereg: {hypotheses, primary_outcome, n_planned, analysis, exclusions}。 reported: 同结构 + n_actual（可含 notes 说明）。
+
+Returns: dict：{ok, deviations:[{item, type, severity, disclosed}], n_deviations, transparency_score, verdict}。
+
+### `multiverse_summary(specs: list)`
+
+多宇宙结果汇总：估计值分布、显著比例、符号一致性、翻转宇宙、结论稳健性等级。
+
+Args: specs: [{universe, estimate, ci_low, ci_high, p}]。
+
+Returns: dict：{ok, n_universes, estimate_stats, significant_ratio, sign_consistency, flipped, robustness}。
+
+### `effect_size_power_retro(effect: float, n: int, test: str = ..., alpha: float = ..., r: float = ...)`
+
+事后功效与可信度审视：事后功效、MDE、所需 N，并明确警示事后功效不提供 p 值之外的信息。
+
+Args: effect: 观测效应量（Cohen d 或 r 尺度）。 n: 每组样本量（two_sample）或样本量。 test: two_sample | one_sample | paired | correlated。 alpha: 显著性阈值。 r: correlated 检验时用（须在 (-1,1)）。
+
+Returns: dict：{ok, post_hoc_power, mde_80, n_required_80, sensitivity, warning}。
+
+### `reviewer_convergence(reviews: list, threshold: float = ...)`
+
+跨审稿人意见收敛分析：issue 聚类 → 共识问题/独有问题、每位审稿人共识贡献率、收敛度。
+
+Args: reviews: [{reviewer, issues:[{text, severity, section, category}]}]。 threshold: 同题聚类相似度阈值。
+
+Returns: dict：{ok, consensus, unique, per_reviewer, convergence}。
+
+### `reviewer_persona_review(text: str, section_focus: str = ...)`
+
+多视角模拟审稿（模板法）：方法学家/统计学家/领域专家三个 persona 的检查清单 + 对文本的自动扫描。
+
+Args: text: 待审文本。 section_focus: 可选，聚焦的节。
+
+Returns: dict：{ok, personas:{methods|statistics|domain:{checklist, severity}}, summary}。
+
+### `response_plan_generator(reviews: list, constraints: dict = ...)`
+
+审稿意见→修改计划：按严重度×共识人数排优先级，分配动作类型与工时，预算内排序、超预算标记 defer。
+
+Args: reviews: [{reviewer, issues:[…]}]。 constraints: {time_budget_hours, can_rerun_experiments, max_new_analyses}（可选）。
+
+Returns: dict：{ok, plan:[{issue, priority, action, hours, skeleton}], deferred, totals}。
+
+### `review_completeness_score(review: dict)`
+
+单份审稿意见完整性评分：结构完整性/可操作性/具体性/与推荐连贯性（四维加权 0-1）。
+
+Args: review: {summary, strengths, weaknesses, comments_to_author, minor_issues, recommendation, confidence}。
+
+Returns: dict：{ok, score, dimensions, contradictions, reasons}。
+
+### `rebuttal_alignment_map(reviews: list, response_text: str)`
+
+回复信对齐检查：每条审稿 issue 是否被回应、回应是否说明改动、承诺改动是否指向位置。
+
+Args: reviews: [{reviewer, issues:[{id/text, …}]}]。 response_text: 回复信全文。
+
+Returns: dict：{ok, aligned, unanswered, vague, no_location, coverage_rate}。
+
 ## 运行时复核
 
 ```python
 import asyncio
 from sciforge.server import mcp
 tools = asyncio.run(mcp.list_tools())
-assert len(tools) == 313
+assert len(tools) == 333
 ```

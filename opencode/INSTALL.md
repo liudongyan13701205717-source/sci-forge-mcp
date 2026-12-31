@@ -1,6 +1,6 @@
 # SciForge × OpenCode 安装指南
 
-**这是什么**：SciForge（sci-forge）是一个科研 MCP 服务 + OpenCode 预配包——装好后，OpenCode 里多出 313 个科研工具、13 个科研技能和 11 个斜杠命令（如 `/sprint` 开题、`/paper` 写作、`/review` 模拟评审），全部免 API key。
+**这是什么**：SciForge（sci-forge）是一个科研 MCP 服务 + OpenCode 预配包——装好后，OpenCode 里多出 333 个科研工具、13 个科研技能和 11 个斜杠命令（如 `/sprint` 开题、`/paper` 写作、`/review` 模拟评审），全部免 API key。
 **先装两样东西**：① 官方 OpenCode 客户端 → <https://opencode.ai/download>；② Python 3.10 或更新 → <https://www.python.org/downloads/>（Windows 安装时勾选「Add python.exe to PATH」）。
 **本文只做预配**：不会下载、替换或修改你的 OpenCode 客户端本体，也不会覆盖你已有的配置。
 

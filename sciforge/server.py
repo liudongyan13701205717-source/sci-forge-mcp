@@ -5150,6 +5150,332 @@ def lean_capable_disciplines() -> dict:
     return {"ok": True, "disciplines": names, "count": len(names)}
 
 
+@mcp.tool()
+def method_transfer_recommend(field: str, problem: str, top_k: int = 5) -> dict:
+    """跨学科方法迁移推荐：给目标领域与问题，从内置跨领域方法知识库（45 条）召回最可迁移的方法。
+
+    基于关键词/同义匹配 + 文本相似度 + 领域距离奖励；优先返回源领域≠目标领域的跨学科方法。
+
+    Args:
+        field: 目标领域（可写中/英文别名）。
+        problem: 问题描述。
+        top_k: 返回条数（1-20，默认 5）。
+
+    Returns:
+        dict：{ok, field, results:[{method, source_field, mechanism, similarity, adaptation_reason, cases, …}]}。
+    """
+    from sciforge.workbench import transfer as _impl
+
+    return _impl.method_transfer_recommend(field, problem, top_k)
+
+
+@mcp.tool()
+def method_lineage(method: str) -> dict:
+    """一个方法在学科间的迁徙史：起源于哪个领域、被哪些领域借用、每次迁移保留/改变了什么。
+
+    Args:
+        method: 方法名（可写中/英文别名，如 Ising model）。
+
+    Returns:
+        dict：{ok, method, origin, mechanism, borrowed_by, migrations:[{from, to, kept, changed}], fields_involved}。
+    """
+    from sciforge.workbench import transfer as _impl
+
+    return _impl.method_lineage(method)
+
+
+@mcp.tool()
+def analogy_hypotheses(field: str, problem: str, n: int = 3) -> dict:
+    """类比假设生成：基于跨领域方法机制生成可检验假设草稿（含预期观测、验证方式、证伪条件）。
+
+    Args:
+        field: 目标领域。
+        problem: 问题描述。
+        n: 生成条数（1-20，默认 3）。
+
+    Returns:
+        dict：{ok, hypotheses:[{id, method, statement, expected_observation, validation, falsifiable_if}], template}。
+    """
+    from sciforge.workbench import transfer as _impl
+
+    return _impl.analogy_hypotheses(field, problem, n)
+
+
+@mcp.tool()
+def transfer_fit_score(method: str, target_field: str, data_notes: str = "") -> dict:
+    """跨领域方法适配度评估：多维打分（结构相似度/数据可得性/可检验性/领域距离）+ 总分 + 每维理由。
+
+    Args:
+        method: 候选方法名。
+        target_field: 目标领域。
+        data_notes: 目标数据的描述（用于判断数据可得性）。
+
+    Returns:
+        dict：{ok, method, source_field, target_field, dimensions:{…:{score, reason}}, total, precedent}。
+    """
+    from sciforge.workbench import transfer as _impl
+
+    return _impl.transfer_fit_score(method, target_field, data_notes)
+
+
+@mcp.tool()
+def cross_field_survey(method_keyword: str) -> dict:
+    """按方法关键词列出知识库里所有涉及该方法/同族方法的条目，并按领域分组。
+
+    Args:
+        method_keyword: 方法关键词（中/英文）。
+
+    Returns:
+        dict：{ok, keyword, count, matches:[…], by_field:{领域: [方法]}, n_fields}。
+    """
+    from sciforge.workbench import transfer as _impl
+
+    return _impl.cross_field_survey(method_keyword)
+
+
+@mcp.tool()
+def figure_narrative_diag(figure_refs: list, sections: dict) -> dict:
+    """论文图表叙事诊断：图是否被引用、首次引用是否在附近、哪些论证段缺图支撑、有无孤儿图。
+
+    Args:
+        figure_refs: [{id, caption, first_mention_section?, mentioned_chars?}]。
+        sections: {节名: 正文文本}。
+
+    Returns:
+        dict：{ok, issues:[{type, severity, location, suggestion}], summary}。
+    """
+    from sciforge.workbench import writing_diag as _impl
+
+    return _impl.figure_narrative_diag(figure_refs, sections)
+
+
+@mcp.tool()
+def contribution_evidence_map(claims: list, evidence: list) -> dict:
+    """贡献-证据对齐：每条主张匹配到证据（strong/weak/none）、孤儿证据、覆盖率与问题列表。
+
+    Args:
+        claims: [{id, text, section}]。
+        evidence: [{id, kind, ref, summary}]。
+
+    Returns:
+        dict：{ok, claims:[{id, coverage, best, matches}], orphan_evidence, coverage, issues, verdict}。
+    """
+    from sciforge.workbench import writing_diag as _impl
+
+    return _impl.contribution_evidence_map(claims, evidence)
+
+
+@mcp.tool()
+def limitations_coverage(discussion_text: str, study_design: dict) -> dict:
+    """讨论章局限性完备度：按研究设计推出应提及的局限类别，与讨论文本比对 covered/missing + 覆盖率。
+
+    Args:
+        discussion_text: 讨论章（或结论章）文本。
+        study_design: {sample_size, design, n_sites, single_blind, self_report, model …}。
+
+    Returns:
+        dict：{ok, covered, missing, expected, coverage_rate}。
+    """
+    from sciforge.workbench import writing_diag as _impl
+
+    return _impl.limitations_coverage(discussion_text, study_design)
+
+
+@mcp.tool()
+def abstract_conclusion_consistency(abstract: str, conclusion: str, results_numbers: list = None) -> dict:
+    """摘要-结论一致性：核心数字是否一致、结论强度词是否摘要强于结论、结论是否含摘要没有的新主张。
+
+    Args:
+        abstract: 摘要文本。
+        conclusion: 结论文本。
+        results_numbers: 可选的结果数字清单（辅助校对）。
+
+    Returns:
+        dict：{ok, issues, number_mismatch, strength_check, summary}。
+    """
+    from sciforge.workbench import writing_diag as _impl
+
+    return _impl.abstract_conclusion_consistency(abstract, conclusion, results_numbers or [])
+
+
+@mcp.tool()
+def argument_flow_score(sections: dict) -> dict:
+    """论证流评分：按 Intro→Methods→Results→Discussion 检查研究问题句/方法覆盖/结果量化/讨论重述发现。
+
+    Args:
+        sections: {节名: 文本}（节名可为中/英文）。
+
+    Returns:
+        dict：{ok, dimensions:{…:{score, weight, …}}, total, grade, reasons, issues, verdict}。
+    """
+    from sciforge.workbench import writing_diag as _impl
+
+    return _impl.argument_flow_score(sections)
+
+
+@mcp.tool()
+def garden_of_forking_paths(analysis_plan: dict, outcomes: list = None) -> dict:
+    """多宇宙/分析自由度盘点：统计合理分析组合总数、各自由度贡献、报告比例、未探索的高影响自由度。
+
+    Args:
+        analysis_plan: {predictors, outcomes, covariates_sets, inclusion_criteria, transforms, models}（任一可缺省）。
+        outcomes: 实际报告的分析列表（可选）。
+
+    Returns:
+        dict：{ok, total_combinations, truncated, degrees, reported_ratio, unexplored, warning}。
+    """
+    from sciforge.workbench import repro_audit as _impl
+
+    return _impl.garden_of_forking_paths(analysis_plan, outcomes or [])
+
+
+@mcp.tool()
+def p_hacking_risk_signals(p_values: list, n_tests: int = 0, alpha: float = 0.05) -> dict:
+    """p 值分布异常信号检测（纯统计，不做指控）：alpha 下方堆积、p 曲线左偏、多重比较、winner's curse。
+
+    Args:
+        p_values: p 值列表（可为 float 或 {p, n, effect}）。
+        n_tests: 检验总数（可选）。
+        alpha: 显著性阈值。
+
+    Returns:
+        dict：{ok, signals:[{name, observed, expected, flag}], risk_score, risk_level, disclaimer}。
+    """
+    from sciforge.workbench import repro_audit as _impl
+
+    return _impl.p_hacking_risk_signals(p_values, n_tests, alpha)
+
+
+@mcp.tool()
+def prereg_deviation_audit(prereg: dict, reported: dict) -> dict:
+    """预注册与报告的偏差审计：假设增删/主结局变更/N 偏差/分析方法变更/排除标准变更 + 透明度评分。
+
+    Args:
+        prereg: {hypotheses, primary_outcome, n_planned, analysis, exclusions}。
+        reported: 同结构 + n_actual（可含 notes 说明）。
+
+    Returns:
+        dict：{ok, deviations:[{item, type, severity, disclosed}], n_deviations, transparency_score, verdict}。
+    """
+    from sciforge.workbench import repro_audit as _impl
+
+    return _impl.prereg_deviation_audit(prereg, reported)
+
+
+@mcp.tool()
+def multiverse_summary(specs: list) -> dict:
+    """多宇宙结果汇总：估计值分布、显著比例、符号一致性、翻转宇宙、结论稳健性等级。
+
+    Args:
+        specs: [{universe, estimate, ci_low, ci_high, p}]。
+
+    Returns:
+        dict：{ok, n_universes, estimate_stats, significant_ratio, sign_consistency, flipped, robustness}。
+    """
+    from sciforge.workbench import repro_audit as _impl
+
+    return _impl.multiverse_summary(specs)
+
+
+@mcp.tool()
+def effect_size_power_retro(effect: float, n: int, test: str = "two_sample",
+                            alpha: float = 0.05, r: float = 0.5) -> dict:
+    """事后功效与可信度审视：事后功效、MDE、所需 N，并明确警示事后功效不提供 p 值之外的信息。
+
+    Args:
+        effect: 观测效应量（Cohen d 或 r 尺度）。
+        n: 每组样本量（two_sample）或样本量。
+        test: two_sample | one_sample | paired | correlated。
+        alpha: 显著性阈值。
+        r: correlated 检验时用（须在 (-1,1)）。
+
+    Returns:
+        dict：{ok, post_hoc_power, mde_80, n_required_80, sensitivity, warning}。
+    """
+    from sciforge.workbench import repro_audit as _impl
+
+    return _impl.effect_size_power_retro(effect, n, test, alpha, r)
+
+
+@mcp.tool()
+def reviewer_convergence(reviews: list, threshold: float = 0.5) -> dict:
+    """跨审稿人意见收敛分析：issue 聚类 → 共识问题/独有问题、每位审稿人共识贡献率、收敛度。
+
+    Args:
+        reviews: [{reviewer, issues:[{text, severity, section, category}]}]。
+        threshold: 同题聚类相似度阈值。
+
+    Returns:
+        dict：{ok, consensus, unique, per_reviewer, convergence}。
+    """
+    from sciforge.workbench import review_ext as _impl
+
+    return _impl.reviewer_convergence(reviews, threshold)
+
+
+@mcp.tool()
+def reviewer_persona_review(text: str, section_focus: str = "") -> dict:
+    """多视角模拟审稿（模板法）：方法学家/统计学家/领域专家三个 persona 的检查清单 + 对文本的自动扫描。
+
+    Args:
+        text: 待审文本。
+        section_focus: 可选，聚焦的节。
+
+    Returns:
+        dict：{ok, personas:{methods|statistics|domain:{checklist, severity}}, summary}。
+    """
+    from sciforge.workbench import review_ext as _impl
+
+    return _impl.reviewer_persona_review(text, section_focus)
+
+
+@mcp.tool()
+def response_plan_generator(reviews: list, constraints: dict = None) -> dict:
+    """审稿意见→修改计划：按严重度×共识人数排优先级，分配动作类型与工时，预算内排序、超预算标记 defer。
+
+    Args:
+        reviews: [{reviewer, issues:[…]}]。
+        constraints: {time_budget_hours, can_rerun_experiments, max_new_analyses}（可选）。
+
+    Returns:
+        dict：{ok, plan:[{issue, priority, action, hours, skeleton}], deferred, totals}。
+    """
+    from sciforge.workbench import review_ext as _impl
+
+    return _impl.response_plan_generator(reviews, constraints or {})
+
+
+@mcp.tool()
+def review_completeness_score(review: dict) -> dict:
+    """单份审稿意见完整性评分：结构完整性/可操作性/具体性/与推荐连贯性（四维加权 0-1）。
+
+    Args:
+        review: {summary, strengths, weaknesses, comments_to_author, minor_issues, recommendation, confidence}。
+
+    Returns:
+        dict：{ok, score, dimensions, contradictions, reasons}。
+    """
+    from sciforge.workbench import review_ext as _impl
+
+    return _impl.review_completeness_score(review)
+
+
+@mcp.tool()
+def rebuttal_alignment_map(reviews: list, response_text: str) -> dict:
+    """回复信对齐检查：每条审稿 issue 是否被回应、回应是否说明改动、承诺改动是否指向位置。
+
+    Args:
+        reviews: [{reviewer, issues:[{id/text, …}]}]。
+        response_text: 回复信全文。
+
+    Returns:
+        dict：{ok, aligned, unanswered, vague, no_location, coverage_rate}。
+    """
+    from sciforge.workbench import review_ext as _impl
+
+    return _impl.rebuttal_alignment_map(reviews, response_text)
+
+
 def run() -> None:
     mcp.run()
 

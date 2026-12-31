@@ -4,11 +4,11 @@
 
 **One MCP, the entire research pipeline from "an idea" to "a submitted paper"**
 
-> 🧪 **Using OpenCode?** Once the official OpenCode app is installed, paste [this prompt](opencode/INSTALL.md) and the AI preconfigures itself (313 tools + 11 commands + 13 skills + panel plugin) — no installer, your client is never touched. See [opencode/INSTALL.md](opencode/INSTALL.md).
+> 🧪 **Using OpenCode?** Once the official OpenCode app is installed, paste [this prompt](opencode/INSTALL.md) and the AI preconfigures itself (333 tools + 11 commands + 13 skills + panel plugin) — no installer, your client is never touched. See [opencode/INSTALL.md](opencode/INSTALL.md).
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](./pyproject.toml)
-[![MCP Tools](https://img.shields.io/badge/MCP%20tools-313-green.svg)](./docs/mcp-tools.md)
+[![MCP Tools](https://img.shields.io/badge/MCP%20tools-333-green.svg)](./docs/mcp-tools.md)
 [![Disciplines](https://img.shields.io/badge/disciplines-1538-green.svg)](./docs/disciplines.md)
 [![Connectors](https://img.shields.io/badge/connectors-46-green.svg)](./docs/connectors.md)
 
@@ -49,7 +49,7 @@ It is not a chatbot and not a prompt template — it is a resident process: **pa
 
 - [Quickstart](#quickstart)
 - [Architecture](#architecture)
-- [MCP tool catalogue](#mcp-tool-catalogue-313-tools)
+- [MCP tool catalogue](#mcp-tool-catalogue-333-tools)
 - [Discipline coverage](#discipline-coverage-1538-disciplines)
 - [Scientific data connectors](#scientific-data-connectors-46-connectors)
 - [Relationship to the desktop edition](#relationship-to-the-desktop-edition-two-repositories)
@@ -141,7 +141,7 @@ A fuller end-to-end walkthrough lives in [docs/quickstart.md](./docs/quickstart.
                         ┌───────────────────▼─────────────────────┐
                         │  sciforge/server.py                      │
                         │  FastMCP("sci-forge")                    │
-                        │  313 @mcp.tool + 2 @mcp.resource        │
+                        │  333 @mcp.tool + 2 @mcp.resource        │
                         └──┬───┬───┬───┬───┬───┬───┬───┬───┬───┬───┘
        ┌────────────────────┘   │   │   │   │   │   │   │   │   └──────────────┐
        ▼                        ▼   │   │   │   │   │   │   ▼                  ▼
@@ -203,9 +203,9 @@ With nothing configured, tools such as `ideate_paper` / `write_section` / `peer_
 
 ---
 
-## MCP tool catalogue (313 tools)
+## MCP tool catalogue (333 tools)
 
-> The static `@mcp.tool()` decorator count is 313 and the runtime `mcp.list_tools()` count is also 313 — they agree. There are additionally 2 resources: the static `science://databases` and the parameterised template `science://databases/{domain}`.
+> The static `@mcp.tool()` decorator count is 333 and the runtime `mcp.list_tools()` count is also 333 — they agree. There are additionally 2 resources: the static `science://databases` and the parameterised template `science://databases/{domain}`.
 > Per-tool parameter signatures and behavioural details live in [docs/mcp-tools.md](./docs/mcp-tools.md).
 
 ### Reproduce line (2)
@@ -464,7 +464,7 @@ Per-connector endpoints, returned fields and known gaps live in [docs/connectors
 This repo is the **MCP server**; any MCP stdio client can use it. If you use [OpenCode](https://opencode.ai) you don't need to edit config by hand —
 the `opencode/` directory is an **agent-installed** preset: install the official OpenCode app, paste one prompt, and the agent reads `opencode/AGENTS.md` and does the rest:
 
-- registers `sci-forge` (313 tools) + 7 key-free everyday MCPs (context7 / bing-search / sequential-thinking / markitdown / sqlite / grep_app)
+- registers `sci-forge` (333 tools) + 7 key-free everyday MCPs (context7 / bing-search / sequential-thinking / markitdown / sqlite / grep_app)
 - 11 commands (`/sprint` `/gaps` `/paper` `/review` …) + 13 skills + a status-panel plugin
 - deep-merges into your `opencode.jsonc` idempotently — **your existing MCPs / providers / permissions are preserved**
 
@@ -486,7 +486,7 @@ The following are **planned directions**; they are not scheduled and carry no co
 
 - A registry of 1538 disciplines (the Discipline v2 field system)
 - 46 scientific database connectors across 7 domains
-- 313 MCP tools + 2 MCP resources
+- 333 MCP tools + 2 MCP resources
 - Closed loops along six lines: reproduce / write / research / review-and-verify / deliver / scientific data
 - 268 pytest cases (the v2 regression baseline)
 - Key-free core paths with optional LLM enhancement
