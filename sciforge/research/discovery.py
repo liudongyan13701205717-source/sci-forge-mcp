@@ -19,14 +19,19 @@ MIN_NEW_DEFAULT = 3
 MAX_ROUNDS_DEFAULT = 8
 
 
-def _search(query: str, databases: list[str] | None, limit: int) -> list[dict]:
-    """检索后端，可被测试替换。默认走 cross_lookup。"""
+def _search(query: str, databases: list[str] | None, limit: int) -> tuple[list[dict], list[str]]:
+    """检索后端，可被测试替换。默认走 cross_lookup（并行 + 单库限时）。
+
+    Returns:
+        (hits, failed_dbs)——failed_dbs 供上层向用户说明「哪几个库没响应」。
+    """
     from sciforge.science.api import cross_lookup
 
     try:
-        return cross_lookup(query, databases=databases or None, limit=limit) or []
+        hits, failed = cross_lookup(query, databases=databases or None, limit=limit)
+        return hits or [], failed
     except Exception:  # noqa: BLE001
-        return []
+        return [], [d for d in (databases or [])] or ["all"]
 
 
 def _norm(hits: list[dict]) -> list[dict]:
@@ -107,8 +112,13 @@ def evaluate(*, paper_id: str, layout: Layout, query: str,
 
     seen: dict[str, dict] = {}
     low_streak = 0
+    failed_dbs: list[str] = []
     for rnd in range(1, max(1, int(max_rounds)) + 1):
-        hits = _norm(_search(query, databases, limit))
+        hits, failed = _search(query, databases, limit)
+        if failed and rnd == 1:
+            failed_dbs = failed
+            r.notes.append(f"第一轮检索 {len(failed)} 个库无响应：{', '.join(failed[:8])}"
+                           + ("——全部库失败，结果不可用作饱和证据" if len(failed) == len(databases or failed) else ""))
         new = [h for h in hits if h["id"] not in seen]
         for h in new:
             seen[h["id"]] = h

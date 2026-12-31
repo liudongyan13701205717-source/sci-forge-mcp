@@ -43,11 +43,12 @@ def _save(layout: Layout, paper_id: str, data: dict) -> None:
 
 
 def _fetch(query: str, databases: list[str] | None, limit: int) -> list[dict]:
-    """检索后端，可被测试替换。默认走 cross_lookup。"""
+    """检索后端，可被测试替换。默认走 cross_lookup（并行 + 单库限时）。"""
     from sciforge.science.api import cross_lookup
 
     try:
-        return cross_lookup(query, databases=databases or None, limit=limit) or []
+        hits, _failed = cross_lookup(query, databases=databases or None, limit=limit)
+        return hits or []
     except Exception:  # noqa: BLE001
         return []
 

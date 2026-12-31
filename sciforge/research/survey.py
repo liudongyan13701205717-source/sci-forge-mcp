@@ -70,7 +70,7 @@ def literature_review(
     notes: list = []
     from sciforge.science.api import cross_lookup
     if sources:
-        papers = cross_lookup(topic, databases=sources, limit=limit)
+        papers, _failed = cross_lookup(topic, databases=sources, limit=limit)
     else:
         papers = lit.search_openalex(topic, limit=limit)
     papers = lit.dedupe(papers)

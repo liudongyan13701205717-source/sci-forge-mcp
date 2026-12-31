@@ -18,6 +18,45 @@ from sciforge.workbench.core_research import _tokens
 
 # ---------- K3: 统计检验 ----------
 
+
+
+def _abbrev_name(seg: str) -> bool:
+    """纯名缩写段：'W.' / 'J. C.' / 'W'（≤3 个单字母 token）。"""
+    toks = [t for t in seg.replace(".", "").split() if t]
+    return bool(toks) and len(toks) <= 3 and all(len(t) == 1 and t.isalpha() for t in toks)
+
+
+def _author_list(card: dict) -> list[str]:
+    """从文献卡片取作者列表（统一入口，修复 str(list) 不可拆的系统性 bug）。
+
+    接受：list[str] / 逗号分隔 str / " and " 分隔 str / "Last, First; Last, First" 等混合写法。
+    注意 "Lo, J.; Chee, M." 这类「姓, 名首字母; 姓, 名首字母」要按分号拆，而不是按逗号。
+    """
+    raw = (card or {}).get("authors")
+    if raw is None:
+        raw = (card or {}).get("cited_authors", "")
+    if isinstance(raw, (list, tuple)):
+        return [str(a).strip(" []'\"") for a in raw if str(a).strip()]
+    txt = str(raw or "").strip()
+    # 兜底：str(list) 的残留形态 "['a', 'b']"
+    if txt.startswith("[") and txt.endswith("]"):
+        # str(list) 残留：去外层括号与所有引号，再按逗号切
+        inner = txt[1:-1].replace("'", "").replace('"', "")
+        parts = [x.strip() for x in inner.split(",")]
+        return [p for p in parts if p]
+    if not txt:
+        return []
+    # 分号 / " and " 最不易误伤「姓, 名」
+    if ";" in txt or "；" in txt or re.search(r"\s+and\s+", txt, re.I):
+        parts = re.split(r"[;；]|\s+and\s+", txt, flags=re.I)
+    else:
+        cand = [p.strip() for p in txt.split(",") if p.strip()]
+        # 「姓, 名缩写」形态（'Li, W.' / 'Smith, J. C.'）：只有 2 段且第二段是纯名缩写 → 不拆。
+        # 其余（含 'Lo J, Chee M'、'A, B, C'）按逗号拆多作者。
+        is_lastfirst = len(cand) == 2 and _abbrev_name(cand[1])
+        parts = [txt] if is_lastfirst else cand
+    return [p.strip() for p in parts if p.strip() and p.strip().lower() not in ("and", "et al.", "et al")]
+
 def _mean(xs: list[float]) -> float:
     return sum(xs) / len(xs) if xs else 0.0
 
@@ -151,7 +190,7 @@ def disambiguate_authors(cards: list) -> dict[str, Any]:
         return {"ok": False, "error": "卡片为空"}
     clusters: dict[str, list] = defaultdict(list)
     for c in cards:
-        for raw in str(c.get("authors", "")).split(" and "):
+        for raw in _author_list(c):
             raw = raw.strip()
             if not raw:
                 continue
@@ -170,6 +209,22 @@ def disambiguate_authors(cards: list) -> dict[str, Any]:
     return {"ok": True, "n_authors": len(people), "people": people[:30]}
 
 
+def _author_surname(raw: str) -> str:
+    """取作者的姓：'Lo J' → 'Lo'；'Lo, J.' → 'Lo'；'June Lo' → 'Lo'；中文名原样。
+
+    判据：末词是单个大写字母（可能带点）→ 视为名首字母，姓在前；否则按西文惯例姓在末词。
+    """
+    raw = str(raw or "").strip()
+    if not raw:
+        return ""
+    if "," in raw:
+        return _norm(raw.split(",")[0])
+    words = raw.split()
+    if len(words) >= 2 and re.fullmatch(r"[A-Z]\.?", words[-1]):
+        return _norm(words[0])
+    return _norm(words[-1]) if raw.isascii() else raw
+
+
 def _author_key(raw: str) -> str:
     raw = raw.replace(",", ", ").replace(",  ", ", ")
     parts = [x.strip() for x in raw.split(",") if x.strip()]
@@ -177,7 +232,11 @@ def _author_key(raw: str) -> str:
         surname = _norm(parts[0])
         given_init = "".join(w[0] for w in parts[1].split() if w)
         return f"{surname}_{given_init.lower()}" if given_init else surname
-    return _norm(raw.split()[-1]) if raw.split() else ""
+    # 无逗号：'Lo J' → lo_j；'June Lo' → lo；单字 → 原样
+    words = raw.split()
+    if len(words) >= 2 and re.fullmatch(r"[A-Z]\.?", words[-1]):
+        return f"{_norm(words[0])}_{words[-1][0].lower()}"
+    return _norm(words[-1]) if words else ""
 
 
 # ---------- K5: 时序趋势 ----------
@@ -382,10 +441,10 @@ def corpus_stats(cards: list) -> dict[str, Any]:
     venues = Counter(_norm(c.get("venue", "")) for c in cards if c.get("venue"))
     authors = Counter()
     for c in cards:
-        for a in str(c.get("authors", "")).split(" and "):
-            a = a.strip()
-            if a:
-                authors[a] += 1
+        for a in _author_list(c):
+            surname = _author_surname(a)
+            if surname:
+                authors[surname] += 1
     types = Counter(str(c.get("type", "misc")) for c in cards)
     return {"ok": True, "n": len(cards),
             "year_dist": dict(sorted(years.items())),
@@ -597,7 +656,7 @@ def author_profile(cards: list, author: str) -> dict[str, Any]:
     venues = Counter()
     years = []
     for c in cards:
-        names = [a.strip() for a in str(c.get("authors", "")).split(" and ") if a.strip()]
+        names = _author_list(c)
         hit = [a for a in names if author in _norm(a) or _norm(a) in author]
         if not hit:
             continue
@@ -624,7 +683,7 @@ def coauthor_graph(cards: list, top_n: int = 10) -> dict[str, Any]:
     pair_count = Counter()
     degree = Counter()
     for c in cards:
-        names = sorted({_norm(a) for a in str(c.get("authors", "")).split(" and ")
+        names = sorted({_norm(a) for a in _author_list(c)
                         if a.strip()})
         for i in range(len(names)):
             degree[names[i]] += 1
@@ -913,13 +972,12 @@ def self_citation_rate(cards: list, author: str) -> dict[str, Any]:
     author = _norm(author)
     if not author:
         return {"ok": False, "error": "author 为空"}
-    own = [c for c in cards if any(author in _norm(a)
-                                   for a in str(c.get("authors", "")).split(" and "))]
+    own = [c for c in cards if any(author in _norm(a) for a in _author_list(c))]
     if not own:
         return {"ok": False, "error": "未找到该作者论文"}
     with_self = sum(1 for c in own
                     if any(author in _norm(a)
-                           for a in str(c.get("cited_authors", "")).split(" and ")))
+                           for a in _author_list({**c, "authors": c.get("cited_authors", "")})))
     return {"ok": True, "author": author, "n_papers": len(own),
             "n_citing_self": with_self,
             "rate": round(with_self / len(own) * 100, 1),
@@ -1006,7 +1064,7 @@ def venue_stats(cards: list, venue: str) -> dict[str, Any]:
     years = Counter()
     for c in hits:
         words.update(w for w in _tokens(str(c.get("title", ""))) if len(w) >= 3)
-        for a in str(c.get("authors", "")).split(" and "):
+        for a in _author_list(c):
             if a.strip():
                 authors[a.strip()] += 1
         y = str(c.get("year", ""))
@@ -1274,23 +1332,30 @@ def reference_recency(references_text: str, stale_years: int = 8) -> dict[str, A
 
 
 def writing_progress(outline: list, text: str) -> dict[str, Any]:
-    """写作进度：各章节字数 vs 计划，未写章节清单。"""
+    """写作进度：各章节字数 vs 计划，未写章节清单。
+
+    判定「已写」：该节正文（不含标题行）≥ 30 字符。中英文按字符数计（去空白）。
+    """
     text = str(text or "")
     if not outline:
         return {"ok": False, "error": "outline 为空"}
-    sections = {}
-    current = "（导言）"
+    sections: dict[str, int] = {}
+    current = None  # 第一个标题前的内容不算任何节
     for ln in text.split("\n"):
         if ln.strip().startswith("#"):
             current = ln.lstrip("#").strip()
-        sections.setdefault(current, 0)
-        sections[current] += len(_tokens(ln))
+            sections.setdefault(current, 0)
+            continue
+        if current is not None:
+            sections[current] += len(re.sub(r"\s+", "", ln))
+    def _chars(k: str) -> int:
+        return sections.get(k, 0)
     done = [s for s in outline if any(_norm(s) in _norm(k) or _norm(k) in _norm(s)
-                                      for k in sections if sections[k] > 20)]
+                                      for k in sections if _chars(k) >= 30)]
     return {"ok": True, "outline_n": len(outline), "written_n": len(done),
-            "section_words": {k: v for k, v in sections.items() if v > 0},
+            "section_chars": {k: v for k, v in sections.items() if v > 0},
             "missing_sections": [s for s in outline if s not in done],
-            "total_words": sum(sections.values())}
+            "total_chars": sum(sections.values())}
 
 
 def citation_balance(text: str) -> dict[str, Any]:
@@ -1547,9 +1612,9 @@ def bibliometric_overview(cards: list) -> dict[str, Any]:
         y = str(c.get("year", ""))
         if y.isdigit():
             years[y] += 1
-        names = [a.strip() for a in re.split(r"[,，;；]|\s+and\s+", str(c.get("authors", ""))) if a.strip()]
+        names = _author_list(c)
         for a in names:
-            authors[a.split()[-1] if a.isascii() else a] += 1
+            authors[_author_surname(a)] += 1
         if len(names) > 1:
             multi += 1
         if c.get("venue"):
@@ -1613,7 +1678,7 @@ def coauthor_metrics(cards: list) -> dict[str, Any]:
     edges, nodes = set(), set()
     for c in cards:
         names = sorted({_norm(a.strip().split()[-1] if a.strip().isascii() else a.strip())
-                        for a in re.split(r"[,，;；]|\s+and\s+", str(c.get("authors", ""))) if a.strip()})
+                        for a in _author_list(c)})
         nodes.update(names)
         for i in range(len(names)):
             for j in range(i + 1, len(names)):
@@ -1703,7 +1768,10 @@ def research_journal_prompt(entries: list = None, period: str = "本周") -> dic
     ]
     summary = None
     if entries:
-        done = sum(1 for e in entries if str(e.get("status", "")).lower() in ("done", "完成"))
+        # 条目可为 dict 或纯字符串（字符串视为 open 项）
+        def _status(e):
+            return str(e.get("status", "")).lower() if isinstance(e, dict) else ""
+        done = sum(1 for e in entries if _status(e) in ("done", "完成"))
         summary = {"n_entries": len(entries), "done": done, "open": len(entries) - done}
     return {"ok": True, "period": period, "prompts": prompts,
             "entries_summary": summary,
@@ -1726,7 +1794,7 @@ def lab_meeting_agenda(items: list, minutes: int = 60) -> dict[str, Any]:
         agenda.append({"title": i["title"], "type": t,
                        "minutes": max(2, round(minutes * w / total_w))})
     # 问题优先排前
-    agenda.sort(key=lambda a: {"problem": 0, "discussion": 1, "progress": 2}[a["type"]])
+    agenda.sort(key=lambda a: {"problem": 0, "discussion": 1, "progress": 2}.get(a["type"], 3))
     return {"ok": True, "total_minutes": minutes, "n_items": len(agenda),
             "agenda": agenda,
             "markdown": "\n".join(f"- [{a['minutes']:2d}min] ({a['type']}) {a['title']}" for a in agenda)}
@@ -3107,18 +3175,22 @@ def morans_i(values: dict, weights: dict) -> dict[str, Any]:
     num = sum(w[i][j] * z[i] * z[j] for i in ids for j in w.get(i, {}))
     den = sum(v * v for v in z.values())
     mi = (n / s0) * num / den if den else 0.0
-    # 随机化推断的方差（Cliff-Ord 简化，假设正态）
+    # 随机化推断的方差（Cliff-Ord 简化，假设正态）。小样本/非对称权重下数值病态，
+    # z 值不可靠——n<8 只报 I 本身，不给显著性判定。
     ei = -1.0 / (n - 1)
     s_2 = sum(sum(w.get(i, {}).values()) ** 2 for i in ids)
     s1 = 0.5 * sum((w[i][j] + w[j].get(i, 0.0)) ** 2 for i in ids for j in w.get(i, {}))
     b2 = sum(v ** 4 for v in z.values()) / (den ** 2) if den else 0.0
     var = ((n * s1 * (n * n - 3 * n + 3) - n * s_2 * (n * n - 3) + 3 * s0 * s0 * b2)
            - b2 * (n * s1 * (n * n - n) - 2 * n * s_2 + 6 * s0 * s0)) / ((n - 1) * (n - 2) * (n - 3) * s0 * s0) if n > 3 else 1.0
-    zsc = (mi - ei) / math.sqrt(max(var, 1e-12))
+    reliable = n >= 8 and var > 1e-10
+    zsc = (mi - ei) / math.sqrt(max(var, 1e-12)) if reliable else 0.0
+    verdict = ("显著正自相关（聚集）" if zsc > 1.96 else "显著负自相关（分散）" if zsc < -1.96
+               else "无显著空间自相关") if reliable else "样本过小（n<8），仅报告 I 值，显著性需置换检验"
     return {"ok": True, "n": n, "moran_i": round(mi, 4), "expected": round(ei, 4),
-            "z_score": round(zsc, 3),
-            "verdict": "显著正自相关（聚集）" if zsc > 1.96 else "显著负自相关（分散）" if zsc < -1.96 else "无显著空间自相关",
-            "note": "I>0 相邻取值相似（热点/冷点成片）；权重建议行标准化"}
+            "z_score": round(zsc, 3) if reliable else None, "z_reliable": reliable,
+            "verdict": verdict,
+            "note": "I>0 相邻取值相似（热点/冷点成片）；权重建议行标准化；小样本显著性请用置换检验（lisa_clusters）"}
 
 
 def lisa_clusters(values: dict, weights: dict) -> dict[str, Any]:
@@ -3745,7 +3817,12 @@ def cross_correlation_lag(x: list, y: list, max_lag: int = 20) -> dict[str, Any]
                 num += za[i] * zb[j]
                 cnt += 1
         if cnt >= 3:
-            lags.append({"lag": lag, "r": round(num / (sa * sb / n) if sa and sb else 0.0, 4)})
+            # 样本互相关：用重叠区的实际个数与该区间的能量归一化，保证 r ∈ [-1, 1]
+            sub_a = za[max(0, lag):max(0, lag) + cnt]
+            sub_b = zb[max(0, -lag):max(0, -lag) + cnt]
+            denom = math.sqrt(sum(v * v for v in sub_a)) * math.sqrt(sum(v * v for v in sub_b))
+            r = num / denom if denom else 0.0
+            lags.append({"lag": lag, "r": round(max(-1.0, min(1.0, r)), 4)})
     if not lags:
         return {"ok": False, "error": "无法计算互相关"}
     best = max(lags, key=lambda p: abs(p["r"]))

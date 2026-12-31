@@ -81,8 +81,8 @@ def test_science_cross_lookup_merges(monkeypatch):
 def test_cross_lookup_normal_shape(monkeypatch):
     monkeypatch.setattr(api, "get_registry", _reg)
     monkeypatch.setattr(api, "_offline", lambda: False)
-    r = api.cross_lookup("test", databases=["openalex"], limit=5)
-    assert len(r) == 1
+    r, failed = api.cross_lookup("test", databases=["openalex"], limit=5)
+    assert len(r) == 1 and failed == []  # mock 库正常返回时不记失败
     assert r[0]["title"] == "T"
     assert r[0]["year"] == 2024
     assert r[0]["doi"] == "10/x"

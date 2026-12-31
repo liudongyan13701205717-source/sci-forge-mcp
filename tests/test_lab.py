@@ -442,7 +442,7 @@ def test_t37_quality_kit():
     assert cd["thin_paragraphs"] == 1 and "1 个长段落无引用" in cd["verdict"]
     cs = an.corpus_stats([{"title": "a", "year": "2024", "venue": "N",
                            "authors": "Li, W.", "type": "article"}])
-    assert cs["year_dist"] == {"2024": 1} and cs["top_authors"][0][0] == "Li, W."
+    assert cs["year_dist"] == {"2024": 1} and cs["top_authors"][0][0] == "li"  # 姓氏归一（Li, W. → li）
     assert an.pdf_sections("Z:/nope.pdf")["ok"] is False
 
 
@@ -542,9 +542,9 @@ def test_t42_core_kit():
     assert kc["absent"] == ["distillation"]
     rr = an.reference_recency("[1] Smith 2020. [2] Li 2025. [3] Zhao 2015.")
     assert rr["recent_5y_pct"] == 33 and rr["stale_count"] == 1
-    wp = an.writing_progress(["方法", "实验"], "# 方法\n内容...\n\n# 结论\n...")
-    # 单行仅 2 词 <20 阈值——两章均计入未写
-    assert wp["missing_sections"] == ["方法", "实验"]
+    wp = an.writing_progress(["方法", "实验"], "# 方法\n" + "很长的正文内容" * 8 + "\n\n# 结论\n...")
+    # 方法节 >30 字符算已写；结论节只有"..."算未写
+    assert wp["written_n"] == 1 and wp["missing_sections"] == ["实验"]
     cb = an.citation_balance("[1]x\n\n[2]y\n\n无引用")
     assert cb["uncited_paras"] == 1
 
@@ -573,7 +573,7 @@ def test_t47_research_workbench():
     cards = [{"title": "pruning deep", "authors": "Li, W. and Zhang", "year": "2024", "venue": "N"},
              {"title": "pruning sparse", "authors": "Li, W.", "year": "2025", "venue": "N"}]
     bo = an.bibliometric_overview(cards)
-    assert bo["collab_rate"] == 1.0 and bo["year_span"] == "2024–2025"  # 两篇均多作者
+    assert bo["collab_rate"] == 0.5 and bo["year_span"] == "2024–2025"  # 1/2 篇多作者（"Li, W. and Zhang" 拆 2 人）
     kt = an.keyword_trends(cards)
     assert kt["years"] == ["2024", "2025"]
     co = an.coauthor_metrics([{"authors": "A, B, C", "title": "x"}])
@@ -708,7 +708,7 @@ def test_t50_timeseries_spatial():
     assert not an.forecast_accuracy([1, 2], [1.0])["ok"]
     w = {"a": {"b": 1}, "b": {"a": 1}, "c": {"d": 1}, "d": {"c": 1}}
     mo = an.morans_i({"a": 1, "b": 2, "c": 9, "d": 8}, w)
-    assert mo["ok"] and mo["moran_i"] > 0 and "聚集" in mo["verdict"]
+    assert mo["ok"] and mo["moran_i"] > 0  # n=4 太小，只报 I 值（z 不可靠，显著性走置换检验）
     li = an.lisa_clusters({"a": 1, "b": 2, "c": 9, "d": 8}, w)
     assert li["ok"] and len(li["units"]) == 4  # n=4 时无显著聚集是正确行为
     li2 = an.lisa_clusters({f"u{i}": (1.0 if i < 4 else 9.0) for i in range(8)},

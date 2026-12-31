@@ -177,7 +177,7 @@ def check_novelty(
 
     from sciforge.science.api import cross_lookup
     if sources:
-        papers = cross_lookup(" ".join(phrases), databases=sources, limit=limit)
+        papers, _failed = cross_lookup(" ".join(phrases), databases=sources, limit=limit)
     else:
         queries = [title] if title else [abstract[:120]]
         if len(phrases) >= 3:

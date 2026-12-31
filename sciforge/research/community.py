@@ -119,7 +119,7 @@ def citation_landscape(
     else:
         from sciforge.science.api import cross_lookup
         if sources:
-            works = cross_lookup(doi_or_topic, databases=sources, limit=40)
+            works, _failed = cross_lookup(doi_or_topic, databases=sources, limit=40)
         else:
             works = lit.search_openalex(doi_or_topic, limit=40)
         if not works:

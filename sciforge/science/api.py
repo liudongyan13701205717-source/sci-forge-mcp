@@ -56,27 +56,55 @@ def science_fetch(database: str, id: str, format: str = "") -> dict:
             "format": format, "data": data}
 
 
-def cross_lookup(query: str, databases: list[str], limit: int = 5) -> list[dict]:
+def cross_lookup(query: str, databases: list[str], limit: int = 5,
+                 per_db_timeout: int = 25) -> tuple[list[dict], list[str]]:
+    """跨库检索：并行 + 单库限时，失败/超时的库不拖垮整体。
+
+    Returns:
+        (hits, failed_dbs)——命中列表与失败库名（供上层提示，不再静默吞错）。
+    """
+    reg = get_registry()
+
+    def _one(db: str) -> list[dict]:
+        try:
+            r = science_search(db, query, limit=limit)
+            return r.get("hits", [])
+        except Exception:  # noqa: BLE001 —— 单库失败不影响其他库
+            return []
+
     seen: set[str] = set()
-    out = []
-    for db in databases:
-        r = science_search(db, query, limit=limit)
-        for h in r.get("hits", []):
-            key = (h.get("doi") or h.get("url") or h.get("title", "")).lower().strip()
-            if key in seen:
+    out: list[dict] = []
+    failed: list[str] = []
+    with ThreadPoolExecutor(max_workers=min(8, max(1, len(databases)))) as ex:
+        futures = {ex.submit(_one, db): db for db in databases}
+        for fut, db in futures.items():
+            try:
+                hits = fut.result(timeout=per_db_timeout)
+            except Exception:  # noqa: BLE001 —— 超时/异常都算该库失败
+                failed.append(db)
                 continue
-            seen.add(key)
-            out.append(h)
-    return out
+            if not hits:
+                failed.append(db)
+            for h in hits:
+                key = (h.get("doi") or h.get("url") or h.get("title", "")).lower().strip()
+                if key in seen:
+                    continue
+                seen.add(key)
+                out.append(h)
+    return out, failed
 
 
 def science_cross_lookup(query: str, databases: list[str] | None = None,
                          limit: int = 5) -> dict:
     reg = get_registry()
     dbs = databases or [c.id for c in reg.all() if not c.requires_key]
-    hits = cross_lookup(query, dbs, limit=limit)
-    return {"ok": True, "query": query, "databases": dbs,
-            "total": len(hits), "hits": hits}
+    hits, failed = cross_lookup(query, dbs, limit=limit)
+    res = {"ok": True, "query": query, "databases": dbs,
+           "total": len(hits), "hits": hits}
+    if failed:
+        res["failed_databases"] = failed
+        res["notes"] = [f"{len(failed)} 个数据库无响应或超时：{', '.join(failed[:8])}"]
+    return res
 
 
 def science_batch_search(query: str, databases: list[str] | None = None,

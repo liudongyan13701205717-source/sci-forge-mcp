@@ -217,7 +217,7 @@ def check_works(
                 w.status = "suspicious" if w.signals else "clean"
             else:
                 w.source = "local-heuristic"
-                w.notes.append(f"Crossref 未命中 {w.doi or w.title[:30]}，退回本地启发式。")
+                r.notes.append(f"Crossref 未命中 {w.doi or w.title[:30]}，退回本地启发式。")  # noqa: note 属于 watch 而非单篇
 
         if w.source in ("", "local-heuristic"):
             if w.source == "":

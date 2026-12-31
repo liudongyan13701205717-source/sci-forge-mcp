@@ -198,8 +198,8 @@ def test_discovery_stops_when_plateaued(tmp_path, monkeypatch):
         i = calls["n"]
         calls["n"] += 1
         if i < len(plan):
-            return plan[i]
-        return []
+            return plan[i], []
+        return [], []
 
     from sciforge.research import discovery
 
@@ -223,7 +223,7 @@ def test_discovery_respects_max_rounds(tmp_path, monkeypatch):
 
     def fake_search(query, databases, limit):
         idx["n"] += 1
-        return [{"id": f"x{idx['n']}"}]
+        return [{"id": f"x{idx['n']}"}], []
 
     monkeypatch.setattr(discovery, "_search", fake_search, raising=True)
     r = discovery.evaluate(paper_id="p_d2", layout=_layout(tmp_path),
