@@ -189,6 +189,18 @@ _GUIDELINES: dict[str, dict] = {
             ("招募流程图", r"(?i)流程图|flow\s?chart|consort\s+flow|招募流程"),
         ],
     },
+    "STROBE": {
+        "designs": ["observational", "cross-sectional", "cohort", "case-control",
+                    "横断面", "观察性", "队列研究", "病例对照", "exposure", "association study",
+                    "横断面研究", "观察性研究"],
+        "items": [
+            ("研究设计与理由", r"(?i)设计|design|cross[-\s]?sectional|cohort|case[-\s]?control|横断面|队列|病例对照"),
+            ("参与者与纳排", r"(?i)参与者|招募|纳入|排除|participants|recruit|inclusion|exclusion"),
+            ("变量与测量", r"(?i)变量|测量|暴露|结局|variable|measure|exposure|outcome"),
+            ("混杂与偏倚处理", r"(?i)混杂|偏倚|调整|confound|bias|adjust"),
+            ("样本量说明", r"(?i)样本量|sample\s+size"),
+        ],
+    },
     "PRISMA": {
         "designs": ["systematic review", "meta-analysis", "系统综述", "荟萃分析", "meta 分析"],
         "items": [

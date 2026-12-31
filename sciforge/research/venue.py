@@ -17,6 +17,15 @@ from sciforge.core import model as llm
 
 # 关键词主键 -> (名称, 类型, 领域标签, 备注)
 _VENUE_DB: list[tuple[str, dict]] = [
+    ("睡眠|sleep|失眠|insomnia|昼夜节律|circadian|polysomnography|多导睡眠", {
+        "name": "Sleep / Sleep Medicine Reviews / Journal of Clinical Sleep Medicine", "type": "期刊",
+        "field": "睡眠医学与睡眠科学", "note": "睡眠研究主流期刊，接受行为与生理测量"}),
+    ("认知|cognition|memory|记忆|attention|注意|心理|psycholog|neuropsycholog", {
+        "name": "Journal of Experimental Psychology / Cognitive Psychology / Psychonomic Bulletin", "type": "期刊",
+        "field": "认知心理学", "note": "认知过程与行为实验"}),
+    ("脑|brain|fMRI|神经|neuro|皮层|cortical|bold|脑电|eeg", {
+        "name": "NeuroImage / Cerebral Cortex / Journal of Neuroscience", "type": "期刊",
+        "field": "认知神经科学", "note": "脑成像与神经机制"}),
     ("大模型|llm|language model|transformer|生成|预训练", {
         "name": "ACL / EMNLP / TACL", "type": "会议/期刊",
         "field": "自然语言处理", "note": "NLP 顶会与高引期刊，门槛高"}),

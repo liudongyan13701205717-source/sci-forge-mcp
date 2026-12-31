@@ -166,6 +166,28 @@ VENUE_TEMPLATES: dict[str, dict[str, Any]] = {
             "Importance statement required",
         ],
     },
+    "Sleep": {
+        "structure": [
+            "Title",
+            "Author list",
+            "Abstract (≤ 250 words, unstructured)",
+            "Main text: Introduction, Methods, Results, Discussion",
+            "References",
+        ],
+        "abstract_style": "unstructured single paragraph, ≤ 250 words",
+        "length_limit": "Main text ~4000 words; Abstract ≤ 250 words",
+        "citation_style": "Vancouver numbered",
+        "sections_order": ["Abstract", "Introduction", "Methods", "Results", "Discussion"],
+        "compliance_checklist": [
+            "STROBE compliance for observational studies",
+            "Ethics approval / IRB statement",
+            "Sleep research society reporting (recording methods, scoring criteria)",
+        ],
+        "key_features": [
+            "Polysomnography methods must be fully described",
+            "Effect sizes with confidence intervals required",
+        ],
+    },
     "IEEE": {
         "structure": [
             "Title",
