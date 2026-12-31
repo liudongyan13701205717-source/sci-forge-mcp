@@ -17,16 +17,78 @@ from pathlib import Path
 __all__ = [
     "find_lean",
     "lean_check",
+    "lean_prove",
     "lean_scaffold",
     "parse_diagnostics",
     "is_lean_capable",
     "LEAN_CAPABLE_DISCIPLINES",
 ]
 
+_THEOREM_NAMES = ("theorem", "lemma", "example", "def")
 _DIAG_RE = re.compile(
     r"^(?:.*\.lean):(\d+):(\d+):\s+(error|warning|information):\s?(.*)$",
     re.MULTILINE,
 )
+
+
+def _has_sorry(code: str) -> bool:
+    """证明体是否含 sorry/admit（未完成证明占位）。"""
+    body = re.sub(r"--[^\n]*", "", code)
+    return bool(re.search(r"\b(sorry|admit)\b", body))
+
+
+def lean_prove(name: str, proposition: str, proof: str = "", timeout: int = 90) -> dict:
+    """编译并验证一条 Lean 4 命题/证明：命题类型 + 证明体 → 真 Lean 编译器检查。
+
+    返回键：ok（编译通过）/ verified（ok 且诊断无 error）/ proof_complete（verified 且无 sorry/admit）
+    / degraded / timed_out / diagnostics / lean_version / code / message。
+    证明不完整时仍会尝试编译（Lean 允许 sorry 并给 warning），以给出「命题类型是否合法」的反馈。
+    """
+    nm = re.sub(r"[^A-Za-z0-9_]", "_", str(name or "claim")).strip("_") or "claim"
+    if not re.match(r"[A-Za-z_]", nm):
+        nm = "p_" + nm
+    prop = str(proposition or "").strip()
+    if not prop:
+        return {"ok": False, "verified": False, "proof_complete": False, "degraded": False,
+                "timed_out": False, "diagnostics": [], "lean_version": None, "code": "",
+                "message": "proposition（Lean 命题类型）不能为空，例如 `∀ n : Nat, n + 0 = n`"}
+    prf = str(proof or "").strip()
+    body = prf if prf else "sorry"
+    # 证明体若以 `:=` 开头则视为完整声明体
+    if prf.startswith(":="):
+        code = f"theorem {nm} : {prop} {prf}\n"
+    elif prf and re.match(r"^(by|fun|match|let|have|intro|rfl)\b", prf):
+        code = f"theorem {nm} : {prop} := {prf}\n"
+    else:
+        code = f"theorem {nm} : {prop} := by\n  {body}\n" if prf else f"theorem {nm} : {prop} := by sorry\n"
+    res = lean_check(code, timeout=timeout)
+    has_sorry = _has_sorry(code)
+    out = {"ok": bool(res.get("ok")), "verified": bool(res.get("ok")),
+           "proof_complete": bool(res.get("ok")) and not has_sorry and bool(prf),
+           "degraded": bool(res.get("degraded")), "timed_out": bool(res.get("timed_out")),
+           "diagnostics": res.get("diagnostics", []), "lean_version": res.get("lean_version"),
+           "code": code, "message": res.get("message", "")}
+    if out["ok"] and has_sorry:
+        out["message"] = "命题类型合法、编译通过，但证明仍含 sorry（未完成）"
+    elif out["ok"]:
+        out["message"] = "证明完整通过 Lean 编译器校验"
+    return out
+
+
+def parse_diagnostics(text: str) -> list[dict]:
+    """解析 Lean 4 编译输出为结构化诊断列表。
+
+    识别 ``file.lean:line:col: severity: message``（error/warning/information）。
+    """
+    out: list[dict] = []
+    for m in _DIAG_RE.finditer(text or ""):
+        out.append({
+            "severity": m.group(3),
+            "line": int(m.group(1)),
+            "col": int(m.group(2)),
+            "message": m.group(4).strip(),
+        })
+    return out
 
 
 def _marker_path() -> Path:
@@ -64,22 +126,6 @@ def _lean_version(lean: str) -> str | None:
         return line[0] if line else None
     except Exception:
         return None
-
-
-def parse_diagnostics(text: str) -> list[dict]:
-    """解析 Lean 4 编译输出为结构化诊断列表。
-
-    识别 ``file.lean:line:col: severity: message``（error/warning/information）。
-    """
-    out: list[dict] = []
-    for m in _DIAG_RE.finditer(text or ""):
-        out.append({
-            "severity": m.group(3),
-            "line": int(m.group(1)),
-            "col": int(m.group(2)),
-            "message": m.group(4).strip(),
-        })
-    return out
 
 
 def lean_check(code: str, timeout: int = 60) -> dict:
@@ -189,14 +235,23 @@ def is_lean_capable(name: str) -> bool:
     return name in LEAN_CAPABLE_DISCIPLINES
 
 
-def lean_scaffold(statement: str, context: str = "") -> str:
-    """把定理的自然语言陈述转成 Lean 4 定理骨架（:= by sorry，供人工补证明）。
+def lean_scaffold(statement: str, context: str = "", proposition: str = "", name: str = "") -> str:
+    """把定理陈述转成 Lean 4 定理骨架（:= by sorry，供人工/Agent 补证明）。
 
     纯文本转换，不联网、不调 LLM。statement 为空时抛 ValueError。
+    - proposition 给出 Lean 命题类型（如 `∀ n : Nat, n + 0 = n`）→ 生成该命题的骨架（真骨架）；
+    - 否则把 statement 里可识别的 `theorem/lemma` 行原样采用（如传入的是 Lean 代码或含命题）；
+    - 都识别不到时仍输出 `theorem scaffold_theorem : True := by sorry`，并在注释说明需补写命题。
     """
     text = (statement or "").strip()
     if not text:
         raise ValueError("statement 不能为空")
+    nm = re.sub(r"[^A-Za-z0-9_]", "_", str(name or "scaffold_theorem")).strip("_") or "scaffold_theorem"
+    if not re.match(r"[A-Za-z_]", nm):
+        nm = "p_" + nm
+    prop = str(proposition or "").strip()
+    embedded = re.search(r"^\s*(?:theorem|lemma|example)\s+(\w+)?\s*(.*?)\s*:=\s*by\s+sorry\s*$",
+                         text, re.M | re.S)
     lines = [
         "-- Lean 4 定理骨架（由 sciforge lean_scaffold 生成）",
         "-- 陈述：" + text.replace("\n", " "),
@@ -205,7 +260,13 @@ def lean_scaffold(statement: str, context: str = "") -> str:
         lines.append("-- 背景：" + context.strip().replace("\n", " "))
     lines += [
         "-- 注意：`sorry` 是占位符，补完证明后 Lean 仍会提示 axiom 依赖，",
-        "--       可用 `#print axioms <名>` 检查是否真正证明。",
-        "theorem scaffold_theorem : True := by sorry",
+        "--       可用 `#print axioms <名>` 检查是否真正证明；也可用 lean_prove 直接编译校验。",
     ]
+    if embedded and (embedded.group(2) or "").strip():
+        head = (embedded.group(1) or nm)
+        lines.append(f"theorem {head} {embedded.group(2).strip()} := by sorry")
+    elif prop:
+        lines.append(f"theorem {nm} : {prop} := by sorry")
+    else:
+        lines.append(f"theorem {nm} : True := by sorry")
     return "\n".join(lines) + "\n"

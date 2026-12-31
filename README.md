@@ -4,11 +4,11 @@
 
 **一条 MCP，从「构思」到「论文交付」的全流程科研工作台**
 
-> 🧪 **用 OpenCode？** 装好官方 OpenCode 后，把 [这段提示词](opencode/INSTALL.md#方式一贴提示词推荐) 粘给它，AI 会自己完成预配（333 工具 + 11 命令 + 13 Skill + 面板插件）——不装安装包、不改你的客户端。详见 [opencode/INSTALL.md](opencode/INSTALL.md)。
+> 🧪 **用 OpenCode？** 装好官方 OpenCode 后，把 [这段提示词](opencode/INSTALL.md#方式一贴提示词推荐) 粘给它，AI 会自己完成预配（341 工具 + 11 命令 + 13 Skill + 面板插件）——不装安装包、不改你的客户端。详见 [opencode/INSTALL.md](opencode/INSTALL.md)。
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](./pyproject.toml)
-[![MCP Tools](https://img.shields.io/badge/MCP%20tools-333-green.svg)](./docs/mcp-tools.md)
+[![MCP Tools](https://img.shields.io/badge/MCP%20tools-341-green.svg)](./docs/mcp-tools.md)
 [![Disciplines](https://img.shields.io/badge/disciplines-1538-green.svg)](./docs/disciplines.md)
 [![Connectors](https://img.shields.io/badge/connectors-46-green.svg)](./docs/connectors.md)
 
@@ -141,7 +141,7 @@ export_document("demo", "pdf")        # 产出 .sci-forge/projects/demo/doc.pdf
                         ┌───────────────────▼─────────────────────┐
                         │  sciforge/server.py                      │
                         │  FastMCP("sci-forge")                    │
-                        │  333 @mcp.tool + 2 @mcp.resource        │
+                        │  341 @mcp.tool + 2 @mcp.resource        │
                         └──┬───┬───┬───┬───┬───┬───┬───┬───┬───┬───┘
        ┌────────────────────┘   │   │   │   │   │   │   │   │   └──────────────┐
        ▼                        ▼   │   │   │   │   │   │   ▼                  ▼
@@ -202,9 +202,9 @@ MODEL=...
 
 ---
 
-## MCP 工具清单（333 个）
+## MCP 工具清单（341 个）
 
-> 静态 `@mcp.tool()` 装饰器计数 333，运行时 `mcp.list_tools()` 计数 333，两者一致。另有 2 个 resource：静态 `science://databases` 与参数化模板 `science://databases/{domain}`。
+> 静态 `@mcp.tool()` 装饰器计数 341，运行时 `mcp.list_tools()` 计数 341，两者一致。另有 2 个 resource：静态 `science://databases` 与参数化模板 `science://databases/{domain}`。
 > 逐个工具的参数签名与行为细节见 [docs/mcp-tools.md](./docs/mcp-tools.md)。
 
 ### 复现线（2）
@@ -463,7 +463,7 @@ list_by_database("PubMed")         # 优先 PubMed 的学科
 本仓是 **MCP 服务器**，任何支持 MCP stdio 的客户端都能接。如果你用 [OpenCode](https://opencode.ai)，不用手改配置——
 仓内 `opencode/` 目录是一套「AI 自装」预配：装好官方 OpenCode 后，把提示词粘给它，agent 读 `opencode/AGENTS.md` 自动完成：
 
-- 注册 `sci-forge`（333 工具）+ 7 个免 key 日常 MCP（context7 / bing-search / sequential-thinking / markitdown / sqlite / grep_app）
+- 注册 `sci-forge`（341 工具）+ 7 个免 key 日常 MCP（context7 / bing-search / sequential-thinking / markitdown / sqlite / grep_app）
 - 11 个命令（`/sprint` `/gaps` `/paper` `/review` …）+ 13 个 Skill + 面板插件
 - 幂等深合并进你的 `opencode.jsonc`，**不覆盖你已有的 MCP / provider / 权限设置**
 
@@ -485,7 +485,7 @@ list_by_database("PubMed")         # 优先 PubMed 的学科
 
 - 1538 门学科 registry（Discipline v2 字段体系）
 - 46 个科学数据库连接器 / 7 领域
-- 333 个 MCP 工具 + 2 个 MCP 资源
+- 341 个 MCP 工具 + 2 个 MCP 资源
 - 复现 / 写作 / 研究 / 评审核验 / 交付 / 科学数据 六条线闭环
 - 268 个 pytest 用例（v2 回归基线）
 - 免 key 可用的核心链路 + 可选 LLM 增强

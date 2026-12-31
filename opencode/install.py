@@ -10,7 +10,7 @@
   1. 预配文件 → ~/.sciforge-opencode/（plugins/ 与 mcp/bing-rss-search/）
   2. pip 依赖 → 该解释器：mcp<2 pymupdf numpy（清华→阿里→官方镜像回退）
   3. 科研核心 → 该解释器：pip install -e <源仓根>（本文件的上级目录）
-  4. OpenCode 配置 → ~/.config/opencode/：opencode.jsonc 深合并（保留用户已有键）+ commands/ + skills/
+  4. OpenCode 配置 → ~/.config/opencode/：opencode.jsonc 深合并（保留用户已有键）+ skills/（并清理旧版斜杠命令）
   5. 安装记录 ~/.sciforge-opencode/installed.json（含 source / python，供 update.py 用）+ update.py
 
 不做：不下载/检测 OpenCode 客户端、不建快捷方式、不弹安装器。
@@ -34,6 +34,11 @@ SRC_ROOT = HERE.parent  # 源仓根：pyproject.toml 所在，pip install -e 的
 PRESET = HERE / "preset"
 IGNORE = shutil.ignore_patterns("__pycache__", ".git", "node_modules")
 DEPS = ["mcp<2", "pymupdf", "numpy"]
+# 旧版预配曾安装到 ~/.config/opencode/commands/ 的 11 个斜杠命令；现改为纯自然语言技能，升级时只清理这些同名文件。
+LEGACY_COMMANDS = (
+    "data.md", "dead.md", "exp.md", "gaps.md", "hypo.md", "latex.md",
+    "paper.md", "review.md", "sciforge-update.md", "sprint.md", "write.md",
+)
 
 PIP_MIRRORS = [
     "https://pypi.tuna.tsinghua.edu.cn/simple",
@@ -230,22 +235,28 @@ def install_files(sf_home: Path) -> list[str]:
     return done
 
 
-def install_commands_skills(oc_cfg: Path) -> tuple[int, int]:
-    """preset/.opencode/command/*.md → ~/.config/opencode/commands/（官方目录是复数）；
-    preset/.opencode/skills/* → ~/.config/opencode/skills/。只覆盖同名项，用户其他命令/技能不动。"""
-    src = PRESET / ".opencode"
-    cmd_dst, skill_dst = oc_cfg / "commands", oc_cfg / "skills"
-    cmd_dst.mkdir(parents=True, exist_ok=True)
+def cleanup_legacy_commands(oc_cfg: Path) -> int:
+    """删除旧版预装配的 11 个斜杠命令文件（仅同名文件），返回清理数量；用户自建命令不动。"""
+    cmd_dir = oc_cfg / "commands"
+    n_cleaned = 0
+    for name in LEGACY_COMMANDS:
+        f = cmd_dir / name
+        if f.is_file():
+            f.unlink()
+            n_cleaned += 1
+    return n_cleaned
+
+
+def install_skills(oc_cfg: Path) -> int:
+    """preset/.opencode/skills/* → ~/.config/opencode/skills/（纯自然语言触发）。只覆盖同名项，用户其他技能不动。"""
+    src = PRESET / ".opencode" / "skills"
+    skill_dst = oc_cfg / "skills"
     skill_dst.mkdir(parents=True, exist_ok=True)
-    n_cmd = 0
-    for f in sorted((src / "command").glob("*.md")):
-        shutil.copy2(f, cmd_dst / f.name)
-        n_cmd += 1
     n_skill = 0
-    for d in sorted(p for p in (src / "skills").iterdir() if p.is_dir()):
+    for d in sorted(p for p in src.iterdir() if p.is_dir()):
         shutil.copytree(d, skill_dst / d.name, dirs_exist_ok=True, ignore=IGNORE)
         n_skill += 1
-    return n_cmd, n_skill
+    return n_skill
 
 
 def _git_head(root: Path) -> str:
@@ -329,7 +340,7 @@ def main(argv: list[str] | None = None) -> int:
         if not pip_install(py, ["-e", str(SRC_ROOT)]):
             print("      （核心未装上，预配仍会写入；装好后重启 OpenCode 即可）", flush=True)
 
-    # ── 4. OpenCode 配置：opencode.jsonc 深合并 + 命令 + 技能 ──
+    # ── 4. OpenCode 配置：opencode.jsonc 深合并 + 技能（清理旧斜杠命令）──
     print(f"[4/5] 写 OpenCode 配置 → {oc_cfg} …", flush=True)
     ctx = {
         "PYTHON": py.as_posix(),
@@ -342,10 +353,11 @@ def main(argv: list[str] | None = None) -> int:
     ours = jsonc_loads(render((PRESET / "opencode.jsonc").read_text(encoding="utf-8"), ctx))
     write_config(oc_cfg / "opencode.jsonc", ours)
     installed.append(str(oc_cfg / "opencode.jsonc"))
-    n_cmd, n_skill = install_commands_skills(oc_cfg)
-    installed += [str(oc_cfg / "commands"), str(oc_cfg / "skills")]
-    print(f"      commands: {n_cmd} 个 → commands/", flush=True)
-    print(f"      skills:   {n_skill} 个 → skills/", flush=True)
+    n_cleaned = cleanup_legacy_commands(oc_cfg)
+    print(f"      旧斜杠命令清理：移除 {n_cleaned} 个旧命令文件（仅旧版 11 个同名文件）", flush=True)
+    n_skill = install_skills(oc_cfg)
+    installed.append(str(oc_cfg / "skills"))
+    print(f"      skills: {n_skill} 个（自然语言触发）→ skills/", flush=True)
 
     # ── 5. 安装记录 + 更新器 ──
     print("[5/5] 写安装记录与更新器 …", flush=True)
@@ -366,7 +378,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"  sci-forge 核心        {'OK' if ok else 'FAIL ' + tail}", flush=True)
     if not ok and not a.skip_core:
         print(f"  手动安装核心后重试：{manual_pip(py, ['-e', str(SRC_ROOT)])}", flush=True)
-    print("\n完成。下一步：打开 OpenCode，输入 /sprint 开始（也可 /gaps /data /hypo /exp /review /paper …）。",
+    print("\n完成。下一步：重启 OpenCode，直接对它说：『我有一个想法：……，帮我推导并设计实验验证』",
           flush=True)
     return 0 if (ok or a.skip_core) else 1
 

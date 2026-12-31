@@ -116,3 +116,42 @@ def test_parse_diagnostics_windows_drive_path():
     assert len(ds) == 1
     assert ds[0]["line"] == 1 and ds[0]["severity"] == "error"
     assert "definitional" in ds[0]["message"]
+
+
+def test_lean_prove_real_proof_passes():
+    """真实 Lean 编译器验证：命题 + 完整证明 → proof_complete。"""
+    from sciforge.formal.lean import lean_prove
+    r = lean_prove("add_zero", "∀ n : Nat, n + 0 = n", proof="by intro n; rfl", timeout=90)
+    assert r["ok"] is True
+    assert r["verified"] is True and r["proof_complete"] is True
+    assert "证明完整通过" in r["message"]
+
+
+def test_lean_prove_sorry_is_not_complete():
+    """证明体含 sorry → 编译通过但 proof_complete=False。"""
+    from sciforge.formal.lean import lean_prove
+    r = lean_prove("p1", "∀ n : Nat, n + 0 = n", proof="", timeout=90)
+    assert r["ok"] is True and r["verified"] is True
+    assert r["proof_complete"] is False
+    assert "sorry" in r["message"]
+
+
+def test_lean_prove_invalid_proposition_fails():
+    from sciforge.formal.lean import lean_prove
+    r = lean_prove("bad", "this is not a proposition", proof="by rfl", timeout=90)
+    assert r["ok"] is False and r["proof_complete"] is False
+
+
+def test_lean_prove_empty_proposition():
+    from sciforge.formal.lean import lean_prove
+    r = lean_prove("e", "")
+    assert r["ok"] is False and r["proof_complete"] is False
+
+
+def test_scaffold_with_proposition_is_real():
+    """给出 Lean 命题 → 骨架用该命题（不再恒为 True）。"""
+    from sciforge.formal.lean import lean_scaffold
+    out = lean_scaffold("任意两个偶数之和是偶数", proposition="∀ a b : Nat, a + b = a + b")
+    assert "∀ a b : Nat, a + b = a + b" in out
+    assert "True :=" not in out
+    assert ":= by sorry" in out

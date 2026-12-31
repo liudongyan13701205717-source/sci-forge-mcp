@@ -305,8 +305,8 @@ def _run_main(ins, tmp_path, monkeypatch, py_name="python.exe", extra=()):
 
 
 def test_main_installs_everything_into_temp_home(ins, tmp_path, monkeypatch, capsys):
-    """全流程：预配/plugins/mcp 落位、pip 依赖 + -e 核心各调一次、commands 11 个 .md、skills 13 个目录、
-    opencode.jsonc 渲染无 {{、installed.json 含 source/python、update.py 已复制、验证 OK、指引 /sprint。"""
+    """全流程：预配/plugins/mcp 落位、pip 依赖 + -e 核心各调一次、不再复制 commands、skills 15 个目录、
+    opencode.jsonc 渲染无 {{、installed.json 含 source/python、update.py 已复制、验证 OK、自然语言指引（无斜杠命令）。"""
     rc, home, py, seen = _run_main(ins, tmp_path, monkeypatch)
     assert rc == 0
     sf = home / ".sciforge-opencode"
@@ -320,12 +320,15 @@ def test_main_installs_everything_into_temp_home(ins, tmp_path, monkeypatch, cap
     assert pip_calls[0][-3:] == ["mcp<2", "pymupdf", "numpy"] and "-e" not in pip_calls[0]
     assert pip_calls[1][-2:] == ["-e", str(ins.SRC_ROOT)]
 
-    cmds = sorted((home / ".config" / "opencode" / "commands").glob("*.md"))
-    assert len(cmds) == 11 and (cmds[0].parent.parent / "command").exists() is False
-    skills = [p for p in (home / ".config" / "opencode" / "skills").iterdir() if p.is_dir()]
-    assert len(skills) == 13 and (home / ".config" / "opencode" / "skills" / "research" / "SKILL.md").is_file()
+    oc = home / ".config" / "opencode"
+    assert not list(oc.glob("commands/*.md"))
+    skills = [p for p in (oc / "skills").iterdir() if p.is_dir()]
+    assert len(skills) == 15
+    assert (oc / "skills" / "research" / "SKILL.md").is_file()
+    assert (oc / "skills" / "scientific-research" / "SKILL.md").is_file()
+    assert (oc / "skills" / "sciforge-upkeep" / "SKILL.md").is_file()
 
-    cfg_text = (home / ".config" / "opencode" / "opencode.jsonc").read_text(encoding="utf-8")
+    cfg_text = (oc / "opencode.jsonc").read_text(encoding="utf-8")
     assert "{{" not in cfg_text
     d = json.loads(cfg_text)
     assert d["mcp"]["servers"]["sci-forge"]["command"][0] == py.as_posix()
@@ -336,13 +339,31 @@ def test_main_installs_everything_into_temp_home(ins, tmp_path, monkeypatch, cap
     rec = json.loads((sf / "installed.json").read_text(encoding="utf-8"))
     assert rec["source"] == str(ins.SRC_ROOT) and Path(rec["source"], "pyproject.toml").is_file()
     assert rec["python"] == str(py) and rec["version"] == "0.1.0"
-    assert {Path(p).name for p in rec["installed"]} >= {"plugins", "mcp", "opencode.jsonc", "commands", "skills"}
+    names = {Path(p).name for p in rec["installed"]}
+    assert names >= {"plugins", "mcp", "opencode.jsonc", "skills"} and "commands" not in names
     assert (sf / "update.py").read_text(encoding="utf-8") == (ROOT / "opencode" / "update.py").read_text(encoding="utf-8")
 
     out = capsys.readouterr().out
     for step in ("[1/5]", "[2/5]", "[3/5]", "[4/5]", "[5/5]"):
         assert step in out
-    assert "sci-forge 核心        OK" in out and "/sprint" in out
+    assert "sci-forge 核心        OK" in out and "/sprint" not in out and "我有一个想法" in out
+
+
+def test_main_cleans_only_legacy_11_commands(ins, tmp_path, monkeypatch, capsys):
+    """升级清理：commands/ 下旧版 11 个同名文件全部删掉，用户自己的 my-custom.md 保留，且不新增命令文件。"""
+    cmd_dir = tmp_path / "home" / ".config" / "opencode" / "commands"
+    cmd_dir.mkdir(parents=True)
+    assert len(ins.LEGACY_COMMANDS) == 11
+    for name in ins.LEGACY_COMMANDS:
+        (cmd_dir / name).write_text("# legacy", encoding="utf-8")
+    (cmd_dir / "my-custom.md").write_text("# mine", encoding="utf-8")
+
+    rc, home, _, _ = _run_main(ins, tmp_path, monkeypatch)
+    assert rc == 0
+    remaining = sorted(p.name for p in (home / ".config" / "opencode" / "commands").glob("*.md"))
+    assert remaining == ["my-custom.md"]
+    out = capsys.readouterr().out
+    assert "移除 11 个旧命令文件" in out
 
 
 def test_main_rerun_is_idempotent_keeps_user_config(ins, tmp_path, monkeypatch, capsys):
@@ -357,6 +378,7 @@ def test_main_rerun_is_idempotent_keeps_user_config(ins, tmp_path, monkeypatch, 
     d["provider"] = {"openai": {"options": {"apiKey": "{env:K}"}}}
     d["mcp"]["servers"]["my-own"] = {"type": "local", "command": ["node", "x.js"]}
     cfg.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+    (oc / "commands").mkdir(exist_ok=True)
     (oc / "commands" / "zzz-mine.md").write_text("# mine", encoding="utf-8")
     (oc / "skills" / "zzz-mine").mkdir()
     (oc / "skills" / "zzz-mine" / "SKILL.md").write_text("# mine", encoding="utf-8")
@@ -368,7 +390,7 @@ def test_main_rerun_is_idempotent_keeps_user_config(ins, tmp_path, monkeypatch, 
     assert d2["plugins"] == d["plugins"] and d2["mcp"]["servers"]["sci-forge"] == d["mcp"]["servers"]["sci-forge"]
     assert (oc / "commands" / "zzz-mine.md").read_text(encoding="utf-8") == "# mine"
     assert (oc / "skills" / "zzz-mine" / "SKILL.md").is_file()
-    assert len(list((oc / "commands").glob("*.md"))) == 12
+    assert len(list((oc / "commands").glob("*.md"))) == 1
     # 用户手动改坏了我们的键（enabled=false）→ 重跑后恢复我们的值，用户自己的键保留，.bak = 用户改前原文
     d["mcp"]["servers"]["sci-forge"]["enabled"] = False
     cfg.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
@@ -469,9 +491,12 @@ def test_install_py_has_no_desktop_logic():
 
 
 def test_preset_migrated_artifacts():
-    """preset 已迁入源仓：11 个命令、13 个技能、2 个插件、bing MCP、jsonc 模板。"""
-    assert len(list((PRESET / ".opencode" / "command").glob("*.md"))) == 11
-    assert len([p for p in (PRESET / ".opencode" / "skills").iterdir() if p.is_dir()]) == 13
+    """preset 已迁入源仓：0 个斜杠命令（纯自然语言触发）、15 个技能、2 个插件、bing MCP、jsonc 模板。"""
+    assert not (PRESET / ".opencode" / "command").exists()
+    assert len([p for p in (PRESET / ".opencode" / "skills").iterdir() if p.is_dir()]) == 15
+    for name in ("scientific-research", "sciforge-upkeep"):
+        text = (PRESET / ".opencode" / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
+        assert text.startswith(f"---\nname: {name}\n") and "\ndescription:" in text.split("---", 2)[1]
     assert sorted(p.name for p in (PRESET / "plugins").iterdir() if p.is_dir()) == ["sciforge-panel", "superpowers"]
     assert (PRESET / "mcp" / "bing-rss-search" / "server.py").is_file()
     assert (PRESET / "opencode.jsonc").is_file()

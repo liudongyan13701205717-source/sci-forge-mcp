@@ -49,7 +49,7 @@
 | 插件 | `~/.sciforge-opencode/plugins/`（以绝对路径写入 `plugins` 数组） |
 | bing-rss-search MCP | `~/.sciforge-opencode/mcp/` |
 | 安装记录 | `~/.sciforge-opencode/installed.json` |
-| OpenCode 配置 | `~/.config/opencode/opencode.jsonc`（命令 → `commands/`，技能 → `skills/`） |
+| OpenCode 配置 | `~/.config/opencode/opencode.jsonc`（技能 → `skills/`，自然语言触发） |
 
 下文 `<venv py>` 指 `~/.sciforge-opencode/venv/<bin>/python`，**一律使用绝对路径**。
 
@@ -69,12 +69,11 @@ install.py 任一步打印失败都要原文转述给用户，不得只报「安
 1. pip 安装依赖，镜像依次兜底：清华 → 阿里 → 官方，固定 `mcp<2`。
 2. 以可编辑模式（`pip install -e`）安装 sci-forge 核心。
 3. 深合并写入 `~/.config/opencode/opencode.jsonc`（写入前先备份为 `.bak`）。
-4. 复制 11 个命令到 `~/.config/opencode/commands/`。
-5. 复制 13 个技能到 `~/.config/opencode/skills/`。
-6. 复制 2 个插件到 `~/.sciforge-opencode/plugins/`，并在 `plugins` 数组中以绝对路径引用。
-7. 复制 bing-rss-search MCP 到 `~/.sciforge-opencode/mcp/`。
-8. 写入 `~/.sciforge-opencode/installed.json`。
-9. 自检 `import sciforge.server`。
+4. 复制 15 个技能（自然语言触发）到 `~/.config/opencode/skills/`（并自动清理旧版预装配的 11 个同名斜杠命令文件，不动用户自建文件）。
+5. 复制 2 个插件到 `~/.sciforge-opencode/plugins/`，并在 `plugins` 数组中以绝对路径引用。
+6. 复制 bing-rss-search MCP 到 `~/.sciforge-opencode/mcp/`。
+7. 写入 `~/.sciforge-opencode/installed.json`。
+8. 自检 `import sciforge.server`。
 
 ## 4. 验证清单（逐项执行，逐项报告通过/失败）
 
@@ -82,7 +81,7 @@ install.py 任一步打印失败都要原文转述给用户，不得只报「安
    ```bash
    <venv py> -c "import sciforge.server"
    ```
-2. 命令文件存在：`~/.config/opencode/commands/sprint.md`
+2. 技能文件存在：`~/.config/opencode/skills/scientific-research/SKILL.md`
 3. 配置正确且用户原有键完好：`~/.config/opencode/opencode.jsonc` 中包含 `"sci-forge"`；
    与 install.py **合并前**写入的 `opencode.jsonc.bak` 对比，确认用户原有的键值全部仍在。
    若 `.bak` 不存在说明此前没有配置文件，跳过比对。
@@ -111,6 +110,6 @@ install.py 任一步打印失败都要原文转述给用户，不得只报「安
 
 全部验证通过后，告诉用户：
 1. **重启 OpenCode**（MCP 与插件在启动时加载，不重启不生效）。
-2. 重启后输入 `/sprint <研究主题>` 即可开始。
+2. 重启后直接对 OpenCode 说：「帮我研究一个问题：……」（或「我有一个猜想：……，帮我推导并设计实验验证」），自然语言会自动触发科研工作台。
 3. 以后升级：在 `~/.sciforge-opencode/src` 执行 `git pull --ff-only`，再用同一个 venv python 重跑
    `install.py --python <venv py>`（幂等深合并，不覆盖已有配置）。

@@ -29,8 +29,81 @@ def _var(xs: list[float]) -> float:
     return sum((x - m) ** 2 for x in xs) / (len(xs) - 1)
 
 
+def _betacf(a: float, b: float, x: float) -> float:
+    """不完全贝塔的连分式展开（Lentz 算法，纯标准库）。"""
+    tiny = 1e-300
+    qab, qap, qam = a + b, a + 1.0, a - 1.0
+    c = 1.0
+    d = 1.0 - qab * x / qap
+    if abs(d) < tiny:
+        d = tiny
+    d = 1.0 / d
+    h = d
+    for m in range(1, 201):
+        m2 = 2 * m
+        aa = m * (b - m) * x / ((qam + m2) * (a + m2))
+        d = 1.0 + aa * d
+        if abs(d) < tiny:
+            d = tiny
+        c = 1.0 + aa / c
+        if abs(c) < tiny:
+            c = tiny
+        d = 1.0 / d
+        h *= d * c
+        aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2))
+        d = 1.0 + aa * d
+        if abs(d) < tiny:
+            d = tiny
+        c = 1.0 + aa / c
+        if abs(c) < tiny:
+            c = tiny
+        d = 1.0 / d
+        delta = d * c
+        h *= delta
+        if abs(delta - 1.0) < 3e-14:
+            break
+    return h
+
+
+def _regularized_beta(x: float, a: float, b: float) -> float:
+    """正则化不完全贝塔 I_x(a, b)（纯标准库）。"""
+    if x <= 0.0:
+        return 0.0
+    if x >= 1.0:
+        return 1.0
+    ln_front = a * math.log(x) + b * math.log1p(-x) - (
+        math.lgamma(a) + math.lgamma(b) - math.lgamma(a + b))
+    front = math.exp(ln_front)
+    if x < (a + 1.0) / (a + b + 2.0):
+        return front * _betacf(a, b, x) / a
+    return 1.0 - math.exp(b * math.log1p(-x) + a * math.log(x)
+                        - (math.lgamma(a) + math.lgamma(b) - math.lgamma(a + b))) * _betacf(b, a, 1.0 - x) / b
+
+
+def _t_two_sided_p(t: float, df: float) -> float:
+    """Student t 分布双尾精确 p 值：p = I_{df/(df+t²)}(df/2, 1/2)。"""
+    if df <= 0 or not math.isfinite(t):
+        return 1.0 if not math.isfinite(t) and t == 0 else 0.0
+    x = df / (df + t * t)
+    return max(0.0, min(1.0, _regularized_beta(x, df / 2.0, 0.5)))
+
+
+def _f_sf(f: float, df1: float, df2: float) -> float:
+    """F 分布右尾精确 p 值：P(F > f) = I_{df2/(df2+df1·f)}(df2/2, df1/2)。"""
+    if f <= 0:
+        return 1.0
+    x = df2 / (df2 + df1 * f)
+    return max(0.0, min(1.0, _regularized_beta(x, df2 / 2.0, df1 / 2.0)))
+
+
+def _fmt_p(p: float) -> str:
+    if p < 1e-4:
+        return f"{p:.2e}"
+    return f"{p:.4f}"
+
+
 def t_test(a: list, b: list, paired: bool = False) -> dict[str, Any]:
-    """Welch/配对 t 检验 + Cohen's d 效应量（纯 Python，双尾 p 值用 t 分布近似）。"""
+    """Welch/配对 t 检验 + Cohen's d 效应量（纯 Python，精确 t 分布双尾 p 值，Welch–Satterthwaite 自由度）。"""
     a = [float(x) for x in (a or [])]
     b = [float(x) for x in (b or [])]
     if paired and len(a) != len(b):
@@ -40,24 +113,30 @@ def t_test(a: list, b: list, paired: bool = False) -> dict[str, Any]:
     if paired:
         diff = [x - y for x, y in zip(a, b)]
         m = _mean(diff)
-        se = math.sqrt(_var(diff) / len(diff)) or 1e-12
+        var_d = _var(diff)
+        se = math.sqrt(var_d / len(diff)) or 1e-12
         t_stat = m / se
-        d = abs(m) / (math.sqrt(_var(diff)) or 1e-12)
+        d = abs(m) / (math.sqrt(var_d) or 1e-12)
+        df: float = float(len(a) - 1)
     else:
         va, vb = _var(a), _var(b)
-        se = math.sqrt(va / len(a) + vb / len(b)) or 1e-12
+        se_a, se_b = va / len(a), vb / len(b)
+        se = math.sqrt(se_a + se_b) or 1e-12
         t_stat = (_mean(a) - _mean(b)) / se
         pooled = math.sqrt(((len(a) - 1) * va + (len(b) - 1) * vb) / (len(a) + len(b) - 2))
         d = abs(_mean(a) - _mean(b)) / (pooled or 1e-12)
-    df = (len(a) + len(b) - 2) if not paired else len(a) - 1
-    # 双尾 p 值：正态近似（n 小时略保守），并注明
-    p = 2 * (1 - _norm_cdf(abs(t_stat)))
+        denom = (se_a * se_a) / (len(a) - 1) + (se_b * se_b) / (len(b) - 1)
+        df = ((se_a + se_b) ** 2) / denom if denom > 0 else float(len(a) + len(b) - 2)
+    # 双尾 p 值：精确 t 分布（正则化不完全贝塔），不再用正态近似
+    p = _t_two_sided_p(t_stat, df)
     sig = "显著" if p < 0.05 else "不显著"
     eff = "大" if d >= 0.8 else "中" if d >= 0.5 else "小" if d >= 0.2 else "可忽略"
-    return {"ok": True, "t": round(t_stat, 4), "df": df, "p_approx": round(p, 5),
+    df_out = int(round(df)) if abs(df - round(df)) < 1e-9 else round(df, 2)
+    return {"ok": True, "t": round(t_stat, 4), "df": df_out, "p": float(f"{p:.6g}"),
+            "p_approx": float(f"{p:.6g}"),  # 兼容旧键：值已为精确 t p 值
             "cohens_d": round(d, 3), "effect": eff, "significant": p < 0.05,
-            "verdict": f"{sig}（p≈{p:.4f}，效应量 d={d:.2f} {eff}）",
-            "note": "p 值为正态近似；n<30 建议用 scipy 复核"}
+            "verdict": f"{sig}（p={_fmt_p(p)}，效应量 d={d:.2f} {eff}）",
+            "note": "精确 Student t 分布双尾 p 值（Welch–Satterthwaite 自由度）" + ("，配对检验" if paired else "，Welch 不等方差检验")}
 
 
 def _norm_cdf(x: float) -> float:
@@ -451,8 +530,12 @@ def outline_compare(outline: list, text: str) -> dict[str, Any]:
 _CLAIM_MARKERS = re.compile(
     r"(?:we (?:propose|show|demonstrate|find|observe|achieve|present|introduce)|"
     r"our (?:results?|experiments?|method|approach)|"
-    r"本文(?:提出|证明|发现|实现)|我们(?:提出|证明|发现)|"
-    r"(?:results?|experiments?) (?:show|demonstrate|indicate|suggest))", re.I)
+    r"本文(?:提出|证明|发现|实现|表明)|我们(?:提出|证明|发现|表明|认为)|"
+    r"(?:results?|experiments?) (?:show|demonstrate|indicate|suggest)|"
+    r"(?:it|this)\s+(?:also\s+)?(?:reduces?|increases?|improves?|outperforms?|achieves?|enables?|leads? to|causes?)|"
+    r"(?:reduces?|increases?|improves?|outperforms?|achieves?|significantly)\b|"
+    r"therefore\b|thus\b|consequently\b|hence\b|in conclusion\b|"
+    r"因此|所以|表明|证明|发现|显著|优于|提升了|降低了|提高了|减少了|结论是)", re.I)
 
 
 def claims_extractor(text: str) -> dict[str, Any]:
@@ -461,15 +544,18 @@ def claims_extractor(text: str) -> dict[str, Any]:
     if not text.strip():
         return {"ok": False, "error": "文本为空"}
     claims = []
-    for s in re.split(r"(?<=[.!?。！？])\s+", text):
+    # 按句号/叹号/问号/分号切句（英文点号需后随空白或直接结束，避免 92.5 被切开）
+    for s in re.split(r"(?<=[.!?。！？;；])(?:\s+|$)", text):
         s = s.strip()
+        has_number = bool(re.search(r"\d+(?:\.\d+)?\s*%|\b\d+(?:\.\d+)?\b", s))
+        if len(s) < 12 or (len(s) < 20 and not has_number):
+            continue
         m = _CLAIM_MARKERS.search(s)
-        if not m or len(s) < 20:
+        if not m:
             continue
         kind = "method" if re.search(r"propose|present|introduce|提出", s, re.I) else \
-            "result" if re.search(r"show|demonstrate|achieve|results?|证明|发现", s, re.I) else \
+            "result" if re.search(r"show|demonstrate|achieve|results?|reduce|improve|increase|证明|发现|提升|降低", s, re.I) else \
             "observation"
-        has_number = bool(re.search(r"\d+(\.\d+)?\s*%|\b\d+\.\d+\b", s))
         claims.append({"claim": s[:250], "type": kind, "has_number": has_number,
                        "checkable": bool(has_number or kind == "result")})
     return {"ok": True, "count": len(claims), "claims": claims[:30],
@@ -1245,17 +1331,19 @@ def anova_oneway(groups: dict) -> dict[str, Any]:
     df_b, df_w = len(groups) - 1, n - len(groups)
     ms_b = ss_between / df_b if df_b else 0
     ms_w = ss_within / df_w if df_w else 0
-    f_stat = ms_b / ms_w if ms_w else 0
+    f_stat = ms_b / ms_w if ms_w else 0.0
     ss_total = ss_between + ss_within
     eta2 = ss_between / ss_total if ss_total else 0
+    p_f = _f_sf(f_stat, df_b, df_w) if df_b > 0 and df_w > 0 else 1.0
     return {"ok": True,
             "groups": {k: {"n": len(v), "mean": round(_mean(v), 3),
                            "sd": round(math.sqrt(_var(v)), 3)} for k, v in groups.items()},
             "F": round(f_stat, 3), "df_between": df_b, "df_within": df_w,
             "SS_between": round(ss_between, 3), "SS_within": round(ss_within, 3),
             "eta_squared": round(eta2, 3),
+            "p": float(f"{p_f:.6g}"), "p_approx": float(f"{p_f:.6g}"), "significant": p_f < 0.05,
             "effect_size": "大" if eta2 >= 0.14 else "中" if eta2 >= 0.06 else "小",
-            "note": "p 值需查 F 分布表或 scipy；eta² 为效应量"}
+            "note": "精确 F 分布右尾 p 值（纯 Python 不完全贝塔）；eta² 为效应量"}
 
 
 def correlation_matrix(variables: dict) -> dict[str, Any]:

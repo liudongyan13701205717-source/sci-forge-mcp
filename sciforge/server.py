@@ -1754,21 +1754,22 @@ def data_profile(csv_text: str) -> dict:
 
 @mcp.tool()
 def experiment_log(name: str, params: dict = None, result: str = "",
-                   metrics: dict = None) -> dict:
-    """登记一次实验（参数/结果/指标 → JSONL 台账，可对比可导出）。
+                   metrics: dict = None, hid: str = "") -> dict:
+    """登记一次实验（参数/结果/指标 → JSONL 台账，可对比可导出；hid 关联假设）。
 
     Args:
         name: 实验名。
         params: 参数 dict（可选）。
         result: 结论一句话（可选）。
         metrics: 指标 dict（可选）。
+        hid: 关联假设 ID（可选，对应 hypothesis_update 的 hid，如 H1）。
 
     Returns:
         dict：{ok, experiment}。
     """
     from sciforge.workbench import lab as _impl
 
-    return _impl.experiment_log(name, params=params, result=result, metrics=metrics)
+    return _impl.experiment_log(name, params=params, result=result, metrics=metrics, hid=hid)
 
 
 @mcp.tool()
@@ -5119,12 +5120,14 @@ def lean_check(code: str, timeout: int = 60) -> dict:
 
 
 @mcp.tool()
-def lean_scaffold(statement: str, context: str = "") -> dict:
+def lean_scaffold(statement: str, context: str = "", proposition: str = "", name: str = "") -> dict:
     """把定理的自然语言陈述转成 Lean 4 定理骨架（:= by sorry，供人工补证明）。
 
     Args:
-        statement: 定理的自然语言陈述。
+        statement: 定理的自然语言陈述（也可直接是含 `theorem ... : ... := by sorry` 的 Lean 代码）。
         context: 可选背景说明（写进注释）。
+        proposition: 可选，Lean 命题类型（如 `∀ n : Nat, n + 0 = n`）——给出则生成该命题的真骨架。
+        name: 可选，定理名。
 
     Returns:
         dict：{ok, scaffold: Lean 4 代码文本}。纯文本转换，不联网。
@@ -5132,7 +5135,7 @@ def lean_scaffold(statement: str, context: str = "") -> dict:
     from sciforge.formal.lean import lean_scaffold as _impl
 
     try:
-        return {"ok": True, "scaffold": _impl(statement, context=context)}
+        return {"ok": True, "scaffold": _impl(statement, context=context, proposition=proposition, name=name)}
     except ValueError as e:
         return {"ok": False, "error": str(e)}
 
@@ -5474,6 +5477,158 @@ def rebuttal_alignment_map(reviews: list, response_text: str) -> dict:
     from sciforge.workbench import review_ext as _impl
 
     return _impl.rebuttal_alignment_map(reviews, response_text)
+
+
+@mcp.tool()
+def lean_prove(name: str, proposition: str, proof: str = "", timeout: int = 90) -> dict:
+    """Lean 4 命题/证明真编译校验：给定命题类型与证明体，用真实 Lean 编译器验证是否证明完整（无 sorry）。
+
+    Args:
+        name: 定理/引理名。
+        proposition: Lean 命题类型，如 `∀ n : Nat, n + 0 = n`。
+        proof: 证明体（可省略 `:=` 或写 `by ...` 战术序列）；留空则生成含 sorry 的骨架并校验命题类型是否合法。
+        timeout: 编译超时秒数。
+
+    Returns:
+        dict：{ok, verified, proof_complete, degraded, timed_out, diagnostics, lean_version, code, message}。
+        proof_complete=True 表示编译通过且不含 sorry/admit（真正证明完成）。
+    """
+    from sciforge.formal.lean import lean_prove as _impl
+
+    return _impl(name, proposition, proof=proof, timeout=timeout)
+
+
+@mcp.tool()
+def research_start(question: str, project: str = "", workspace: str = "") -> dict:
+    """【科研主链路 1/6】开启课题：输入一个问题或猜想，建立状态并返回建议的下一步。
+
+    Args:
+        question: 研究问题或猜想（自然语言）。
+        project: 课题名（可选；缺省由问题自动生成）。
+        workspace: 工作区目录（可选；缺省当前目录）。状态落在 <workspace>/.sciforge/research/<project>/。
+
+    Returns:
+        dict：{ok, project, stage, state_path, workflow, next_action}。
+    """
+    from sciforge.workbench import research_loop as _impl
+
+    return _impl.research_start(question, project=project, workspace=workspace)
+
+
+@mcp.tool()
+def research_hypotheses(project: str, hypotheses: list, question: str = "", workspace: str = "") -> dict:
+    """【科研主链路 2/6】登记可证伪假设：每条含陈述、预期观测、证伪条件；同步进假设库。
+
+    Args:
+        project: 课题名。
+        hypotheses: 假设列表，字符串或 {id, statement, predicted_observation, falsifier}。
+        question: 若课题未初始化，可在此给出问题。
+        workspace: 工作区目录（可选）。
+
+    Returns:
+        dict：{ok, stage, hypotheses, unfalsified（缺证伪判据的编号）, next_action}。
+    """
+    from sciforge.workbench import research_loop as _impl
+
+    return _impl.research_hypotheses(project, hypotheses, question=question, workspace=workspace)
+
+
+@mcp.tool()
+def research_derive(project: str, hypothesis_id: str, steps: list, assumptions: list = None,
+                    lean_proofs: list = None, workspace: str = "") -> dict:
+    """【科研主链路 3/6】记录逐步推导链：校验前提引用闭合、找出未验证前提；可附带 Lean 形式化证明验证。
+
+    Args:
+        project: 课题名。
+        hypothesis_id: 假设编号（如 H1）。
+        steps: 推导步骤列表，字符串或 {statement, from: 引用的步骤号列表, method}。
+        assumptions: 依赖的前提假设列表（可选）。
+        lean_proofs: 可选，Lean 形式化证明列表 [{name, proposition, proof}]（由 agent 给出，本工具调真 Lean 编译器验证）。
+        workspace: 工作区目录（可选）。
+
+    Returns:
+        dict：{ok, derivation:{steps, premise_closure_ok, weakest_links, completeness, lean_results}, summary, next_action}。
+    """
+    from sciforge.workbench import research_loop as _impl
+
+    return _impl.research_derive(project, hypothesis_id, steps, assumptions=assumptions,
+                                 lean_proofs=lean_proofs, workspace=workspace)
+
+
+@mcp.tool()
+def research_experiment(project: str, hypothesis_id: str, design: dict, data: dict = None,
+                        test: str = "auto", name: str = "", workspace: str = "") -> dict:
+    """【科研主链路 4/6】实验测试：按设计记录实验（关联假设 hid 入台账）；给 data 则自动做统计检验并判定假设。
+
+    Args:
+        project: 课题名。
+        hypothesis_id: 假设编号。
+        design: 实验设计 dict（如 {independent, dependent, baseline, sample_size, seeds, paired, alpha}）。
+        data: 可选 {组名: [数值...]}；两组→t 检验、三组及以上→ANOVA、{x:[...], y:[...]} 配 test="correlation"→Pearson。
+        test: auto | t | paired | anova | correlation。
+        name: 实验名（可选，自动生成）。
+        workspace: 工作区目录（可选）。
+
+    Returns:
+        dict：{ok, experiment, verdict(supported|refuted|inconclusive|pending), reason, stats（含精确 p 值）, next_action}。
+    """
+    from sciforge.workbench import research_loop as _impl
+
+    return _impl.research_experiment(project, hypothesis_id, design, data=data, test=test,
+                                     name=name, workspace=workspace)
+
+
+@mcp.tool()
+def research_conclude(project: str, conclusion: str, claims: list = None, workspace: str = "") -> dict:
+    """【科研主链路 5/6】汇总结论：把每条主张对齐到实验证据，给出证据覆盖率与未支撑主张清单。
+
+    Args:
+        project: 课题名。
+        conclusion: 结论正文。
+        claims: 可选主张列表（字符串或 {text, hid}）；缺省时从结论自动抽取。
+        workspace: 工作区目录（可选）。
+
+    Returns:
+        dict：{ok, verdict, evidence_coverage, claims:[{claim, hid, verdict, reason}], limitations, next_action}。
+    """
+    from sciforge.workbench import research_loop as _impl
+
+    return _impl.research_conclude(project, conclusion, claims=claims, workspace=workspace)
+
+
+@mcp.tool()
+def research_paper(project: str, sections: dict = None, format_target: str = "both",
+                   workspace: str = "") -> dict:
+    """【科研主链路 6/6】论文成稿：把课题状态（问题/假设/推导/实验结果/结论）组装成 paper.md + paper.tex。
+
+    Args:
+        project: 课题名。
+        sections: 可选 agent 撰写的段落 {abstract, introduction, methods, discussion, conclusion}（中文节名亦可）。
+        format_target: both | tex | md。
+        workspace: 工作区目录（可选）。
+
+    Returns:
+        dict：{ok, md_path, tex_path, sections, agent_written_sections, auto_filled, next_action}。
+    """
+    from sciforge.workbench import research_loop as _impl
+
+    return _impl.research_paper(project, sections=sections, format_target=format_target, workspace=workspace)
+
+
+@mcp.tool()
+def research_status(project: str = "", workspace: str = "") -> dict:
+    """查询科研主链路进度：各阶段状态、假设/实验/结论概览；project 为空时列出当前工作区所有课题。
+
+    Args:
+        project: 课题名（可选）。
+        workspace: 工作区目录（可选）。
+
+    Returns:
+        dict：{ok, stage, stage_label, hypothesis_statuses, n_experiments, next_action, …} 或 {ok, projects, count}。
+    """
+    from sciforge.workbench import research_loop as _impl
+
+    return _impl.research_status(project=project, workspace=workspace)
 
 
 def run() -> None:
