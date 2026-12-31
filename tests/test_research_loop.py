@@ -141,7 +141,7 @@ def test_research_paper_generates_md_and_tex(tmp_path):
                            data={"pruned": [92.1, 92.5, 92.3, 92.4, 92.2],
                                  "base": [91.8, 92.0, 91.9, 92.1, 91.7]}, workspace=str(tmp_path))
     rl.research_conclude("t", "剪枝在 50% 稀疏度下准确率提高。", workspace=str(tmp_path))
-    r = rl.research_paper("t", sections={"introduction": "本文研究剪枝。"}, workspace=str(tmp_path))
+    r = rl.research_paper("t", sections={"introduction": "本文研究剪枝。", "discussion": "讨论段落。", "abstract": "摘要。"}, workspace=str(tmp_path))
     assert r["ok"]
     md = (tmp_path / ".sciforge" / "research" / "t" / "paper.md").read_text(encoding="utf-8")
     assert "## 摘要" in md and "## 假设与证伪判据" in md and "## 实验结果" in md
@@ -191,3 +191,25 @@ def test_empty_inputs_return_not_ok(tmp_path, fn, args):
     _setup(tmp_path)
     r = getattr(rl, fn)(*args, workspace=str(tmp_path))
     assert isinstance(r, dict) and r.get("ok") is False
+
+
+def test_expected_direction_covers_common_phrasings():
+    """方向推断：高于/正相关 → +1；低于/负相关 → -1；无方向词 → 0。"""
+    assert rl._expected_direction("7-9 小时组得分高于不足 6 小时组") == 1
+    assert rl._expected_direction("睡眠时长与认知得分呈正相关") == 1
+    assert rl._expected_direction("超过 9 小时组得分低于 7-9 小时组") == -1
+    assert rl._expected_direction("剪枝后准确率不下降") == 0
+
+
+def test_conclude_does_not_credit_derivation_assumptions(tmp_path):
+    """推导里的前提假设（未被实验验证）不应让主张被判 supported。"""
+    _setup(tmp_path)
+    rl.research_hypotheses("t", [{"id": "H1", "statement": "睡眠不足组得分低于充足组"}], workspace=str(tmp_path))
+    rl.research_derive("t", "H1", [{"statement": "睡眠不足损害前额叶功能"}, {"statement": "因此得分下降", "from": [1]}],
+                       workspace=str(tmp_path))
+    rl.research_experiment("t", "H1", {"alpha": 0.05},
+                           data={"short": [60, 62, 58, 61], "full": [75, 78, 74, 76]}, workspace=str(tmp_path))
+    r = rl.research_conclude("t", "x", claims=["睡眠不足损害前额叶功能", "睡眠不足组得分低于充足组"], workspace=str(tmp_path))
+    by = {c["claim"]: c["verdict"] for c in r["claims"]}
+    assert by["睡眠不足损害前额叶功能"] == "unsupported"
+    assert by["睡眠不足组得分低于充足组"] == "supported"

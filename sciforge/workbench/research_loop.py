@@ -31,9 +31,11 @@ STAGE_LABEL = {
 }
 
 _POS_RE = re.compile(
-    r"提高|提升|增加|更高|优于|大于|上升|促进|增强|positive|higher|increase|improv|greater|larger|enhanc", re.I)
+    r"提高|提升|增加|更高|高于|优于|大于|上升|促进|增强|正相关|正比|越长越|越多越|"
+    r"positive|higher|increase|improv|greater|larger|enhanc|positively|correlat", re.I)
 _NEG_RE = re.compile(
-    r"降低|减少|减小|更低|低于|抑制|下降|缩短|减弱|延缓|negative|lower|reduce|decreas|smaller|shorten|diminish", re.I)
+    r"降低|减少|减小|更低|低于|抑制|下降|缩短|减弱|延缓|负相关|越短越|越少越|"
+    r"negative|lower|reduce|decreas|smaller|shorten|diminish|inhibit", re.I)
 _STOP = {"the", "and", "for", "with", "that", "this", "from", "are", "was", "our", "can",
          "在", "的", "与", "和", "或", "对", "是", "为", "了", "中", "将", "能够", "可以", "影响"}
 
@@ -132,9 +134,15 @@ def _sync_board(state: dict, workspace: str) -> None:
 
 
 def _expected_direction(text: str) -> int:
-    """从假设陈述推断预期方向：1=正向（提高/增加等），-1=负向（降低/减少等），0=未指明方向。"""
-    pos = bool(_POS_RE.search(text or ""))
-    neg = bool(_NEG_RE.search(text or ""))
+    """从假设陈述推断预期方向：1=正向（提高/增加等），-1=负向（降低/减少等），0=未指明方向。
+
+    否定式（"不下降"/"无显著差异"/"没有影响"）视为无方向：先剔除否定短语再匹配。"""
+    t = re.sub(r"(?:不|无|非|未|没有|并非|not|no)\s*(?:显著\s*)?(?:提高|提升|增加|更高|高于|优于|大于|上升|促进|增强|正相关|"
+               r"降低|减少|减小|更低|低于|抑制|下降|缩短|减弱|延缓|负相关|"
+               r"increase|decrease|higher|lower|improve|reduce|differ|effect|correlat\w*)",
+               " ", text or "", flags=re.I)
+    pos = bool(_POS_RE.search(t))
+    neg = bool(_NEG_RE.search(t))
     if pos and not neg:
         return 1
     if neg and not pos:
@@ -544,16 +552,18 @@ def research_conclude(project: str, conclusion: str, claims: list | None = None,
             m = re.search(r"\bH\d+\b", ctext, re.I)
             if m:
                 chid = m.group(0).upper()
-        # 关联假设
+        # 关联假设：Jaccard（内容词重叠比例）≥ 0.35 才算同一主张。
+        # 比 cosine 更严：只共享主语（如"睡眠不足"）而谓语不同的句子不会误配（推导前提 ≠ 已验证假设）。
         if not chid or chid not in hyps:
             ct = _tokens(ctext)
             best, best_score = None, 0.0
             for h_id, h in hyps.items():
                 ht = _tokens(h.get("statement", ""))
-                score = len(ct & ht) / math.sqrt(max(1, len(ct) * len(ht))) if ct else 0
+                union = ct | ht
+                score = len(ct & ht) / len(union) if union and ct and ht else 0.0
                 if score > best_score:
                     best, best_score = h_id, score
-            if best and best_score >= 0.15:
+            if best and best_score >= 0.35 and len(ct & _tokens(hyps[best]["statement"])) >= 2:
                 chid = best
         linked = [e for e in exps if e.get("hypothesis_id") == chid] if chid else []
         sup_exps = [e["name"] for e in linked if e.get("verdict") == "supported"]
@@ -758,7 +768,7 @@ def _clean_md_rebuild(title: str, state: dict, secs_in: dict, abs_auto: str, hyp
     md.append("")
     md += ["## 结论与讨论", concl.get("text") or secs_in.get("conclusion", "（尚未调用 research_conclude 汇总结论）"), ""]
     if secs_in.get("discussion"):
-        md += secs_in["discussion"] + [""]
+        md += [secs_in["discussion"], ""]
     if concl.get("limitations"):
         md += ["### 局限与未决问题", ""] + [f"- {x}" for x in concl["limitations"]] + [""]
     return "\n".join(md)

@@ -37,12 +37,38 @@ def _has_sorry(code: str) -> bool:
     return bool(re.search(r"\b(sorry|admit)\b", body))
 
 
+_CORE_NOTATION = {
+    "ℕ": "Nat", "ℝ": "Real", "ℚ": "Rat", "ℤ": "Int", "𝔹": "Bool", "∅": "∅",
+}
+
+
+def _normalize_core_notation(code: str) -> str:
+    """把 Mathlib 风格的 Unicode 记号替换为 Lean core 等价写法（本工具链无 Mathlib 时 ℕ/ℝ 等未定义）。"""
+    out = code
+    for k, v in _CORE_NOTATION.items():
+        if k == v:
+            continue
+        out = re.sub(rf"(?<![A-Za-z0-9_]){re.escape(k)}(?![A-Za-z0-9_])", v, out)
+    return out
+
+
+def _needs_mathlib_hint(code: str) -> str:
+    """检测依赖 Mathlib 的常见写法，返回提示文本（空串=无需提示）。"""
+    hits = []
+    if re.search(r"\b(sq_nonneg|nlinarith|linarith|ring|norm_num|positivity|polyrith|field_simp|tauto|aesop|mathlib)\b", code):
+        hits.append("Mathlib 战术/引理（nlinarith/linarith/ring/norm_num/sq_nonneg 等）")
+    if re.search(r"(?<![A-Za-z_])≥|≤", code):
+        hits.append("Unicode 不等号 ≥ ≤（core 里可用 >= <= 或 `Ge`/`Le`）")
+    return ("；依赖 " + "、".join(hits)) if hits else ""
+
+
 def lean_prove(name: str, proposition: str, proof: str = "", timeout: int = 90) -> dict:
     """编译并验证一条 Lean 4 命题/证明：命题类型 + 证明体 → 真 Lean 编译器检查。
 
+    自动把 Mathlib 风格记号（ℕ/ℝ/ℤ/ℚ）替换为 Lean core 等价（Nat/Real/Int/Rat）；
+    检测到 Mathlib 专属战术/引理时在 message 里给出提示（本工具链无 Mathlib）。
     返回键：ok（编译通过）/ verified（ok 且诊断无 error）/ proof_complete（verified 且无 sorry/admit）
     / degraded / timed_out / diagnostics / lean_version / code / message。
-    证明不完整时仍会尝试编译（Lean 允许 sorry 并给 warning），以给出「命题类型是否合法」的反馈。
     """
     nm = re.sub(r"[^A-Za-z0-9_]", "_", str(name or "claim")).strip("_") or "claim"
     if not re.match(r"[A-Za-z_]", nm):
@@ -61,14 +87,20 @@ def lean_prove(name: str, proposition: str, proof: str = "", timeout: int = 90) 
         code = f"theorem {nm} : {prop} := {prf}\n"
     else:
         code = f"theorem {nm} : {prop} := by\n  {body}\n" if prf else f"theorem {nm} : {prop} := by sorry\n"
+    code = _normalize_core_notation(code)
     res = lean_check(code, timeout=timeout)
     has_sorry = _has_sorry(code)
+    hint = _needs_mathlib_hint(code) if not res.get("ok") else ""
     out = {"ok": bool(res.get("ok")), "verified": bool(res.get("ok")),
            "proof_complete": bool(res.get("ok")) and not has_sorry and bool(prf),
            "degraded": bool(res.get("degraded")), "timed_out": bool(res.get("timed_out")),
            "diagnostics": res.get("diagnostics", []), "lean_version": res.get("lean_version"),
            "code": code, "message": res.get("message", "")}
-    if out["ok"] and has_sorry:
+    if hint:
+        out["message"] = (out["message"] + hint + "；本工具链为 Lean core（无 Mathlib），"
+                          "请改用 core 引理/战术（如 omega、Nat.add_comm、le_refl）或安装 Mathlib")
+        out["needs_mathlib"] = True
+    elif out["ok"] and has_sorry:
         out["message"] = "命题类型合法、编译通过，但证明仍含 sorry（未完成）"
     elif out["ok"]:
         out["message"] = "证明完整通过 Lean 编译器校验"
