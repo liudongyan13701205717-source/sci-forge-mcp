@@ -36,7 +36,7 @@ body:
         - 写作 / 导出
         - 复现线
         - 评审核验线
-        - 桌面版联动（sciforge-desktop）
+        - OpenCode 预配（opencode/）
         - 文档 / 示例
         - 工程与 CI
         - 其他

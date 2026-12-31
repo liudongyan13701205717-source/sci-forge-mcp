@@ -91,11 +91,12 @@ sci-forge 的 75 个工具按职责分成十条线。完整参数见 [MCP 工具
 
 ---
 
-## 与桌面版的关系
+## OpenCode 预配
 
-本仓库是 **MCP 版**（核心库 + server），与并列的 `sciforge-opencode`（PySide6 客户端）构成双仓。
+本仓库是 **MCP 服务器**，任何支持 MCP stdio 的客户端都能直接接入。用 OpenCode 的话有现成的「AI 自装」预配：
+装好官方 OpenCode → 把提示词粘给它 → agent 读 `opencode/AGENTS.md` 自动完成注册与配置（幂等深合并，不覆盖你的设置）。
 
-**MCP 版与桌面版共享核心、默认一起改。** 凡涉及工具签名、工具语义、返回结构、学科字段或存储布局的改动，默认需在两个仓库一起落地。详见 [README.md · 与桌面版的关系](../README.md#与桌面版的关系双仓) 与 [CONTRIBUTING.md · 双仓同步约定](../CONTRIBUTING.md#双仓同步约定)。
+详见 [opencode/INSTALL.md](../opencode/INSTALL.md)（给人看）与 [opencode/AGENTS.md](../opencode/AGENTS.md)（给 agent 看）。
 
 ---
 

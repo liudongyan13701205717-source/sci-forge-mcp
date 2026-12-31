@@ -4,7 +4,7 @@
 
 **One MCP, the entire research pipeline from "an idea" to "a submitted paper"**
 
-> 🖥️ **Want a graphical interface?** The same core ships as an independent desktop app → **[sciforge-opencode](https://github.com/liudongyan13701205717-source/sciforge-opencode/releases)** (installer, no Python/MCP needed)
+> 🧪 **Using OpenCode?** Once the official OpenCode app is installed, paste [this prompt](opencode/INSTALL.md) and the AI preconfigures itself (313 tools + 11 commands + 13 skills + panel plugin) — no installer, your client is never touched. See [opencode/INSTALL.md](opencode/INSTALL.md).
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](./pyproject.toml)
@@ -71,10 +71,10 @@ It is not a chatbot and not a prompt template — it is a resident process: **pa
 
 ```bash
 # Option 1: install straight from git (simplest)
-pip install "git+https://github.com/liudongyan13701205717-source/sci-forge.git"
+pip install "git+https://github.com/liudongyan13701205717-source/sci-forge-mcp.git"
 
 # Option 2: clone and install editable (recommended for development)
-git clone https://github.com/liudongyan13701205717-source/sci-forge.git
+git clone https://github.com/liudongyan13701205717-source/sci-forge-mcp.git
 cd sci-forge
 pip install -e ".[reproduce,dev]"
 
@@ -459,25 +459,22 @@ Per-connector endpoints, returned fields and known gaps live in [docs/connectors
 
 ---
 
-## Relationship to the desktop edition (two repositories)
+## OpenCode preconfiguration (recommended entry)
 
-This repository, `sci-forge`, is the **MCP edition** (core library + server). It forms a two-repository pair with the sibling **desktop edition** `sciforge-opencode` (a PySide6 client).
+This repo is the **MCP server**; any MCP stdio client can use it. If you use [OpenCode](https://opencode.ai) you don't need to edit config by hand —
+the `opencode/` directory is an **agent-installed** preset: install the official OpenCode app, paste one prompt, and the agent reads `opencode/AGENTS.md` and does the rest:
 
-| Dimension | `sci-forge` (this repo, MCP edition) | `sciforge-opencode` (desktop edition) |
-| --- | --- | --- |
-| Role | Core library + MCP stdio server | Desktop GUI client + local agent tools |
-| Provides | 313 MCP tools, 1538 disciplines, 46 connectors | 136 built-in tools, session storage, graphical agent |
-| Python dependency | `mcp>=1.29.0` | `PySide6>=6.6` |
-| Command | `sci-forge` | `sciforge-opencode` |
-| Communication role | The callee (stdio server) | The caller (JSON-RPC 2.0 over stdio) |
+- registers `sci-forge` (313 tools) + 7 key-free everyday MCPs (context7 / bing-search / sequential-thinking / markitdown / sqlite / grep_app)
+- 11 commands (`/sprint` `/gaps` `/paper` `/review` …) + 13 skills + a status-panel plugin
+- deep-merges into your `opencode.jsonc` idempotently — **your existing MCPs / providers / permissions are preserved**
 
-### Collaboration rule: shared core, changed together by default
+| You want | See |
+| --- | --- |
+| The AI to install it | [opencode/INSTALL.md](opencode/INSTALL.md) → copy the prompt |
+| To type the commands yourself | [opencode/INSTALL.md](opencode/INSTALL.md) → option 2 |
+| What the agent actually does | [opencode/AGENTS.md](opencode/AGENTS.md) |
 
-- **Shared core.** Both repositories target one domain model: the discipline registry, the connector catalogue, tool semantics, and the `.sci-forge` storage layout. The desktop edition consumes core capabilities over the MCP protocol rather than duplicating an implementation.
-- **Changed together by default.** Any change that alters a tool signature, tool semantics, a return structure, a discipline field, or the storage layout is **expected to land in both repositories in the same change**, so the two sides cannot drift apart.
-- **Exceptions for single-repository changes.** Changes confined to the UI layer, GUI interaction, packaging, or platform concerns may land on one side only; such a PR must state in its description that it "does not affect the MCP contract".
-
-> Observation (inventory date 2026-09-26): as of that date the two repositories had no code-level synchronisation mechanism — `sciforge-opencode`'s `pyproject.toml` does not declare a dependency on `sci-forge`, and its `core/` directory is an empty placeholder, so core consistency currently rests on convention rather than mechanism. Establishing that mechanism is a follow-up work item.
+Principle: **preconfigure content only, never touch the client** — no downloading/replacing OpenCode, no shortcuts, no installers.
 
 ---
 
@@ -517,7 +514,7 @@ The following are **planned directions**; they are not scheduled and carry no co
 ## Development and testing
 
 ```bash
-git clone https://github.com/liudongyan13701205717-source/sci-forge.git
+git clone https://github.com/liudongyan13701205717-source/sci-forge-mcp.git
 cd sci-forge
 pip install -e ".[reproduce,dev]"
 

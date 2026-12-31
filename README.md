@@ -4,7 +4,7 @@
 
 **一条 MCP，从「构思」到「论文交付」的全流程科研工作台**
 
-> 🖥️ **想体验图形界面？** 同一套内核的独立桌面应用在此 → **[sciforge-opencode](https://github.com/liudongyan13701205717-source/sciforge-opencode)**（OpenCode 预配包：313 工具 + Skill + 插件 + Windows 安装包）
+> 🧪 **用 OpenCode？** 装好官方 OpenCode 后，把 [这段提示词](opencode/INSTALL.md#方式一贴提示词推荐) 粘给它，AI 会自己完成预配（313 工具 + 11 命令 + 13 Skill + 面板插件）——不装安装包、不改你的客户端。详见 [opencode/INSTALL.md](opencode/INSTALL.md)。
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](./pyproject.toml)
@@ -71,11 +71,11 @@
 
 ```bash
 # 方式一：直接从 Git 装（最简）
-pip install "git+https://github.com/liudongyan13701205717-source/sci-forge.git"
+pip install "git+https://github.com/liudongyan13701205717-source/sci-forge-mcp.git"
 
 # 方式二：克隆后以可编辑模式安装（推荐用于开发）
-git clone https://github.com/liudongyan13701205717-source/sci-forge.git
-cd sci-forge
+git clone https://github.com/liudongyan13701205717-source/sci-forge-mcp.git
+cd sci-forge-mcp
 pip install -e ".[reproduce,dev]"
 
 # 方式三：只要 MCP 本体，不带复现线的数值依赖
@@ -458,34 +458,22 @@ list_by_database("PubMed")         # 优先 PubMed 的学科
 
 ---
 
-## 与桌面版的关系
+## OpenCode 预配（推荐入口）
 
-本仓库 `sci-forge` 是 **MCP 服务器形态**（给 AI 客户端用）。同一套科研内核另有**独立的桌面应用形态** [`sciforge-opencode`](https://github.com/liudongyan13701205717-source/sciforge-opencode)（OpenCode 预配包：安装后官方 OpenCode 即获得本仓全部能力）。
+本仓是 **MCP 服务器**，任何支持 MCP stdio 的客户端都能接。如果你用 [OpenCode](https://opencode.ai)，不用手改配置——
+仓内 `opencode/` 目录是一套「AI 自装」预配：装好官方 OpenCode 后，把提示词粘给它，agent 读 `opencode/AGENTS.md` 自动完成：
 
-| 维度 | `sci-forge`（本仓，MCP 版） | `sciforge-opencode`（OpenCode 预配包） |
-| --- | --- | --- |
-| 使用者 | AI agent / LLM 客户端（Claude、Cursor 等） | 人类研究者 |
-| 安装 | `pip install -e .` + MCP 客户端配置 | 下载 Release 安装包（exe/dmg），开箱即用 |
-| 内核 | 本仓 `sciforge` 包（313 工具） | 内核经 `scripts/sync_core.py` 单向同步到 `core/`（313 工具 + 桌面专有 20） |
+- 注册 `sci-forge`（313 工具）+ 7 个免 key 日常 MCP（context7 / bing-search / sequential-thinking / markitdown / sqlite / grep_app）
+- 11 个命令（`/sprint` `/gaps` `/paper` `/review` …）+ 13 个 Skill + 面板插件
+- 幂等深合并进你的 `opencode.jsonc`，**不覆盖你已有的 MCP / provider / 权限设置**
 
-**两者互相独立、互不依赖**：桌面版不通过 MCP 协议调用本仓，也不要求安装本仓；只是共享同一套工具语义与设计。按使用场景二选一或并用。
+| 你想 | 看 |
+| --- | --- |
+| 一键让 AI 装 | [opencode/INSTALL.md](opencode/INSTALL.md) → 复制提示词 |
+| 自己敲命令 | [opencode/INSTALL.md](opencode/INSTALL.md) → 方式二 |
+| 了解 agent 具体做什么 | [opencode/AGENTS.md](opencode/AGENTS.md) |
 
-> 给 AI 客户端接入本仓的完整提示词见 [packaging/MCP_INSTALL_PROMPT.md](https://github.com/liudongyan13701205717-source/sciforge-opencode/blob/main/packaging/MCP_INSTALL_PROMPT.md)（复制给 AI 即可自动完成配置）。
-
---- | --- | --- |
-| 定位 | 核心库 + MCP stdio server | 桌面 GUI 客户端 + 本地 agent 工具 |
-| 提供能力 | 313 个 MCP 工具、1538 门学科、46 个连接器 | 8 免 key MCP + 13 Skill + 10 命令 + 2 插件 + Windows 安装包 |
-| Python 依赖 | `mcp>=1.29.0` | `PySide6>=6.6` |
-| 命令 | `sci-forge` | `sciforge-opencode` |
-| 通信方式 | 被调用方（stdio server） | 调用方（JSON-RPC 2.0 over stdio） |
-
-### 协作约定：共享核心，默认一起改
-
-- **共享核心。** 两仓面向同一套领域模型：学科 registry、连接器目录、工具语义、`.sci-forge` 存储布局。桌面版通过 MCP 协议消费核心能力，而不是复制一份实现。
-- **默认一起改。** 凡是会改变工具签名、工具语义、返回结构、学科字段或存储布局的改动，**默认同时在两个仓库落地**，以免两侧漂移。
-- **单仓改动的例外。** 仅 UI 层、GUI 交互、打包与平台相关的改动可以只在一侧进行；这类 PR 需在描述中注明「不影响 MCP 契约」。
-
-> 同步机制（2026-12 更新）：源仓 → 桌面仓经 `scripts/sync_core.py` 单向投影，CI 的 core-consistency 工作流逐字节校验，杜绝两份副本漂移。
+原则：**只预配内容，不碰客户端**——不下载/替换 OpenCode 本体，不建快捷方式，不弹安装器。
 
 ---
 
@@ -525,8 +513,8 @@ list_by_database("PubMed")         # 优先 PubMed 的学科
 ## 开发与测试
 
 ```bash
-git clone https://github.com/liudongyan13701205717-source/sci-forge.git
-cd sci-forge
+git clone https://github.com/liudongyan13701205717-source/sci-forge-mcp.git
+cd sci-forge-mcp
 pip install -e ".[reproduce,dev]"
 
 # 全量测试（离线可跑：文献与复现用桩数据）

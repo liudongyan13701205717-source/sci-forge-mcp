@@ -23,16 +23,14 @@ Closes #
 
 <!-- 这一段决定 reviewer 能否快速理解 PR。请写清「改了什么」「为什么」，不要复述 diff。 -->
 
-## MCP 契约影响
+## OpenCode 预配影响
 
-<!-- 判据：是否改变了工具签名、工具语义、返回结构、学科字段，或 .sci-forge 存储布局 -->
+<!-- 判据：是否改动了 opencode/ 目录（命令 / 技能 / 插件 / install.py / AGENTS.md） -->
 
-- [ ] 本改动**不涉及** MCP 契约（可单仓合并）
-- [ ] 本改动**涉及** MCP 契约，已在 `sciforge-desktop` 同步
-      - 对应 PR：<!-- 链接 -->
-- [ ] 本改动**涉及** MCP 契约，**待**同步（此时**不要**勾选第一项）
+- [ ] 本改动**不涉及** `opencode/` 预配
+- [ ] 本改动**涉及**预配，已同步 `opencode/AGENTS.md` / `opencode/INSTALL.md` 与 `tests/test_opencode_install.py` 计数
 
-> 约定见 CONTRIBUTING.md「双仓同步约定」。涉及契约的改动默认需在两个仓库一起落地。
+> 约定见 CONTRIBUTING.md「OpenCode 预配改动」。
 
 ## 测试
 
