@@ -212,6 +212,19 @@ def test_merge_config_is_idempotent_and_dedups_plugins(ins):
     assert ins.merge_config({}, ours) == ours | {"plugins": ours["plugins"]}
 
 
+def test_merge_config_command_replaced_not_appended():
+    """mcp.servers.*.command 必须整体替换：用户已有 command 时追加我们的解释器路径会把命令拼坏
+    （真实事故：本机 sci-forge 的 command 被拼成 [py, "-m", "sciforge.server", py]）。"""
+    m = _load("ins_cmd")
+    ours = {"mcp": {"servers": {"sci-forge": {"command": ["/venv/py", "-m", "sciforge.server"]}}}}
+    user = {"mcp": {"servers": {"sci-forge": {"command": ["/old/py", "-m", "sciforge.server"], "enabled": True}}}}
+    merged = m.merge_config(user, ours)
+    assert merged["mcp"]["servers"]["sci-forge"]["command"] == ["/venv/py", "-m", "sciforge.server"]
+    assert merged["mcp"]["servers"]["sci-forge"]["enabled"] is True
+    # 幂等：再合并一次不变
+    assert m.merge_config(merged, ours) == merged
+
+
 def test_deep_merge_semantics():
     """纯递归语义：dict 递归、list 追加去重保序、标量覆盖，且不改入参。"""
     m = _load("ins_deep")

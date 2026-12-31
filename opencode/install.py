@@ -146,6 +146,11 @@ def _deep_merge(dst: dict, src: dict) -> dict:
     return res
 
 
+# mcp.servers.<name> 下这些键的 list 语义是「整体替换」：用户已有 command 时若走追加，
+# 会把我们的解释器路径拼到用户命令后面（如 [py, "-m", "sciforge.server", py]），命令坏掉。
+_REPLACE_LIST_KEYS = ("command", "args")
+
+
 def _merge_plugins(cur: list, ours: list) -> list:
     """plugins 数组按路径尾段去重：用户可能已用别的方式装了同名插件（如 npm node_modules/superpowers）。"""
     res = list(cur or [])
@@ -160,8 +165,19 @@ def _merge_plugins(cur: list, ours: list) -> list:
 
 def merge_config(existing: dict, ours: dict) -> dict:
     """我们的预配合并进用户配置：mcp.servers / permission 等逐 key 合并（同名以我们为准），
-    其余字段（provider / shell / agents …）原样保留用户。"""
+    其余字段（provider / shell / agents …）原样保留用户。
+
+    mcp.servers.<name> 的 command/args 走整体替换（见 _REPLACE_LIST_KEYS）。"""
     res = _deep_merge(existing or {}, {k: v for k, v in ours.items() if k != "plugins"})
+    # mcp.servers.*.command 等：整体替换，不追加
+    ex_servers = (existing or {}).get("mcp", {}).get("servers", {})
+    our_servers = ours.get("mcp", {}).get("servers", {})
+    for name, cfg in our_servers.items():
+        if not isinstance(cfg, dict):
+            continue
+        for key in _REPLACE_LIST_KEYS:
+            if isinstance(cfg.get(key), list) and isinstance(ex_servers.get(name, {}).get(key), list):
+                res["mcp"]["servers"][name][key] = list(cfg[key])
     if isinstance(ours.get("plugins"), list):
         res["plugins"] = _merge_plugins(res.get("plugins") or [], ours["plugins"])
     return res
