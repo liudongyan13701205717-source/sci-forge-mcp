@@ -51,9 +51,11 @@ def _author_list(card: dict) -> list[str]:
         parts = re.split(r"[;；]|\s+and\s+", txt, flags=re.I)
     else:
         cand = [p.strip() for p in txt.split(",") if p.strip()]
-        # 「姓, 名缩写」形态（'Li, W.' / 'Smith, J. C.'）：只有 2 段且第二段是纯名缩写 → 不拆。
-        # 其余（含 'Lo J, Chee M'、'A, B, C'）按逗号拆多作者。
-        is_lastfirst = len(cand) == 2 and _abbrev_name(cand[1])
+        # 「姓, 名」形态（'Li, W.' / 'Lo, June C. Y.'）：2 段且第二段是名（纯缩写 或 带点的多词全名）→ 不拆。
+        # 'Lo J, Chee M' 第二段 'Chee M' 是「姓 + 首字母」无点 → 两个作者，拆。
+        def _is_given(seg: str) -> bool:
+            return _abbrev_name(seg) or ("." in seg and len(seg.split()) >= 2)
+        is_lastfirst = len(cand) == 2 and _is_given(cand[1])
         parts = [txt] if is_lastfirst else cand
     return [p.strip() for p in parts if p.strip() and p.strip().lower() not in ("and", "et al.", "et al")]
 
@@ -3183,12 +3185,17 @@ def morans_i(values: dict, weights: dict) -> dict[str, Any]:
     b2 = sum(v ** 4 for v in z.values()) / (den ** 2) if den else 0.0
     var = ((n * s1 * (n * n - 3 * n + 3) - n * s_2 * (n * n - 3) + 3 * s0 * s0 * b2)
            - b2 * (n * s1 * (n * n - n) - 2 * n * s_2 + 6 * s0 * s0)) / ((n - 1) * (n - 2) * (n - 3) * s0 * s0) if n > 3 else 1.0
+    method = "cliff-ord"
+    if var <= 1e-10:
+        # Cliff-Ord 在对称权重/小样本下会出负值（数值病态）→ 回退正态假设方差
+        var = (n * n * s1 - n * s_2 + 3 * s0 * s0) / (s0 * s0 * (n * n - 1)) - (1.0 / (n - 1)) ** 2
+        method = "normal-approx"
     reliable = n >= 8 and var > 1e-10
     zsc = (mi - ei) / math.sqrt(max(var, 1e-12)) if reliable else 0.0
     verdict = ("显著正自相关（聚集）" if zsc > 1.96 else "显著负自相关（分散）" if zsc < -1.96
                else "无显著空间自相关") if reliable else "样本过小（n<8），仅报告 I 值，显著性需置换检验"
     return {"ok": True, "n": n, "moran_i": round(mi, 4), "expected": round(ei, 4),
-            "z_score": round(zsc, 3) if reliable else None, "z_reliable": reliable,
+            "z_score": round(zsc, 3) if reliable else None, "z_reliable": reliable, "variance_method": method,
             "verdict": verdict,
             "note": "I>0 相邻取值相似（热点/冷点成片）；权重建议行标准化；小样本显著性请用置换检验（lisa_clusters）"}
 
