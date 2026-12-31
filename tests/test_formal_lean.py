@@ -118,6 +118,10 @@ def test_parse_diagnostics_windows_drive_path():
     assert "definitional" in ds[0]["message"]
 
 
+_needs_lean = pytest.mark.skipif(find_lean() is None, reason="本机未安装 Lean 编译器")
+
+
+@_needs_lean
 def test_lean_prove_real_proof_passes():
     """真实 Lean 编译器验证：命题 + 完整证明 → proof_complete。"""
     from sciforge.formal.lean import lean_prove
@@ -127,6 +131,7 @@ def test_lean_prove_real_proof_passes():
     assert "证明完整通过" in r["message"]
 
 
+@_needs_lean
 def test_lean_prove_sorry_is_not_complete():
     """证明体含 sorry → 编译通过但 proof_complete=False。"""
     from sciforge.formal.lean import lean_prove
@@ -136,6 +141,7 @@ def test_lean_prove_sorry_is_not_complete():
     assert "sorry" in r["message"]
 
 
+@_needs_lean
 def test_lean_prove_invalid_proposition_fails():
     from sciforge.formal.lean import lean_prove
     r = lean_prove("bad", "this is not a proposition", proof="by rfl", timeout=90)
@@ -155,3 +161,11 @@ def test_scaffold_with_proposition_is_real():
     assert "∀ a b : Nat, a + b = a + b" in out
     assert "True :=" not in out
     assert ":= by sorry" in out
+
+
+def test_lean_prove_degraded_without_lean(monkeypatch):
+    """无 Lean 编译器 → 结构化降级（degraded=True，不抛异常）。"""
+    from sciforge.formal.lean import lean_prove
+    monkeypatch.setattr(lean_mod, "find_lean", lambda: None)
+    r = lean_prove("x", "∀ n : Nat, n + 0 = n", proof="by rfl")
+    assert r["degraded"] is True and r["ok"] is False and r["proof_complete"] is False
