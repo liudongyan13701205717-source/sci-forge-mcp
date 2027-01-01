@@ -209,13 +209,35 @@ def _anchors(comment: str) -> list[str]:
     return out[:12]
 
 
+def _comment_id(comment: str) -> str | None:
+    """提取意见编号（'R1.1' / 'Reviewer 2, comment 3' / '意见2'），无则 None。"""
+    m = re.search(r"\b([Rr]\d+[-.]\d+)\b", comment)
+    if m:
+        return m.group(1).lower()
+    return None
+
+
+_RESPONSE_VERB = re.compile(
+    r"\b(we\s+)?(added|applied|acknowledg\w*|agree[d]?|will|changed|rewrote|removed|corrected|revised|addressed|thank|accept|disagree)\b"
+    r"|已(补充|添加|修改|更正|说明|应用)|我们(补充|添加|修改|同意|感谢|已)", re.I)
+
+
 def _covered(comment: str, rebuttal_low: str) -> bool:
-    """覆盖判定：锚点命中 ≥1 或逐字引用意见片段 → 已回应。"""
+    """覆盖判定：锚点命中 ≥1，或逐字引用意见片段，或 rebuttal 显式按编号回应（附回应动词）。"""
     if not rebuttal_low.strip():
         return False
     norm_comment = " ".join(comment.lower().split())
     if len(norm_comment) <= 40 and norm_comment in " ".join(rebuttal_low.split()):
         return True
+    # 显式编号回应：'R1.2: Bonferroni applied.' —— 编号后短窗口内出现回应动词
+    cid = _comment_id(comment)
+    if cid:
+        idx = rebuttal_low.find(cid)
+        while idx != -1:
+            window = rebuttal_low[idx:idx + 80]
+            if _RESPONSE_VERB.search(window):
+                return True
+            idx = rebuttal_low.find(cid, idx + 1)
     anchors = _anchors(comment)
     if not anchors:
         return False

@@ -920,16 +920,34 @@ def code_availability(has_code: bool = True, repo_url: str = "") -> dict[str, An
 
 
 def rebuttal_tracker(reviews: list) -> dict[str, Any]:
-    """审稿意见逐条跟踪骨架：每条生成 {id, comment, response: "", status: pending}。"""
+    """审稿意见逐条跟踪骨架：每条生成 {id, comment, response: "", status: pending}。
+
+    reviews 支持三种形态：
+    - "审稿人意见文本"（多条意见用换行/分号分隔）
+    - {text: "..."}
+    - {reviewer: "R1", issues: [{text: "..."} 或 "字符串"]}（评审工具族的标准结构）
+    """
     if not reviews:
         return {"ok": False, "error": "reviews 为空"}
     items = []
     rid = 0
     for i, rev in enumerate(reviews, 1):
-        rev_text = str(rev.get("text", "") if isinstance(rev, dict) else rev).strip()
-        for j, seg in enumerate([x.strip() for x in re.split(r"[\n;]+", rev_text) if x.strip()]):
+        if isinstance(rev, dict) and rev.get("issues"):
+            # 标准评审结构：{reviewer, issues: [{text, severity} | str]}
+            reviewer = str(rev.get("reviewer") or f"R{i}")
+            segs = []
+            for iss in rev["issues"]:
+                t = str(iss.get("text", "") if isinstance(iss, dict) else iss).strip()
+                if t:
+                    segs.append(t)
+        else:
+            reviewer = str(rev.get("reviewer") or f"R{i}") if isinstance(rev, dict) else f"R{i}"
+            rev_text = str(rev.get("text", "") if isinstance(rev, dict) else rev).strip()
+            segs = [x.strip() for x in re.split(r"[\n;；]+", rev_text) if x.strip()]
+        for j, seg in enumerate(segs, 1):
             rid += 1
-            items.append({"id": f"R{i}-{j + 1}", "comment": seg[:300],
+            items.append({"id": f"{reviewer}-{j}" if reviewer.startswith("R") else f"R{i}-{j}",
+                          "reviewer": reviewer, "comment": seg[:300],
                           "response": "", "status": "pending"})
     return {"ok": True, "count": rid, "items": items,
             "markdown": "\n".join(
